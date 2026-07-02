@@ -1279,7 +1279,7 @@ const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。
           {
             "text": "选择题题目",
             "options": ["A. 选项A内容", "B. 选项B内容", "C. 选项C内容", "D. 选项D内容"],
-            "answer": "A",
+            "answer": "正确选项的完整文本（不含字母前缀）。例如正确选项是\"A. 科林斯柱式\"，则此处填\"科林斯柱式\"——程序通过文本内容比对来判定答案，不依赖字母，请勿只填单个字母",
             "explanation": "（正确答案）……（引用原文依据）；其他选项：……（每个干扰项都要有知识拓展价值，说明它是什么领域的真实概念。禁止使用ABCD字母指代——用内容指代）"
           }
         ],
@@ -1801,8 +1801,15 @@ function renderStudy() {
     optList.style.display = '';
     // Strip letter prefixes and shuffle to avoid position-based false memory
     const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
-    const correctText = q.answer.trim().charAt(0).toUpperCase();
-    const correctIdx = q.options.findIndex(opt => opt.trim().charAt(0).toUpperCase() === correctText);
+    // 主策略：内容匹配。AI 的 answer 字段可直接填选项文本（如"科林斯柱式"），
+    // 程序通过文本比对定位正确选项，彻底消除字母协调出错的问题。
+    const answerContent = q.answer.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim();
+    let correctIdx = stripped.findIndex(content => content === answerContent);
+    // 兜底：字母匹配（兼容旧数据，answer 仅为单个字母如 "C"）
+    if (correctIdx === -1) {
+      const correctLetter = q.answer.trim().charAt(0).toUpperCase();
+      correctIdx = q.options.findIndex(opt => opt.trim().charAt(0).toUpperCase() === correctLetter);
+    }
     const correctContent = correctIdx >= 0 ? stripped[correctIdx] : null;
     const indices = [0, 1, 2, 3];
     shuffle(indices);
@@ -1868,6 +1875,8 @@ function renderStudy() {
 function submitChoice(letter, q) {
   const correctAnswer = (q._shuffledAnswer || q.answer.trim().charAt(0)).toUpperCase();
   const isCorrect = letter.toUpperCase() === correctAnswer;
+  // 保存判错前的权重，以便用户反馈答案键有误时回滚
+  if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; }
 
   // Disable all options and highlight
   const allBtns = document.querySelectorAll('.option-btn');
@@ -2158,7 +2167,7 @@ function showFeedback(isCorrect, explanation, answer) {
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
         <span id="origKPToggle" style="font-size:.78rem;color:var(--primary);cursor:pointer;user-select:none;" onclick="toggleOriginalKP()">📖 查看原知识点 ▾</span>
         <span style="font-size:.78rem;cursor:pointer;user-select:none;${kp.inWrongBook ? 'color:var(--warning);' : 'color:var(--text-muted);'}" onclick="toggleWrongBookFromFeedback()">${kp.inWrongBook ? '★ 移出错题本' : '☆ 加入错题本'}</span>
-        <span style="font-size:.78rem;cursor:pointer;user-select:none;color:var(--text-muted);" onclick="reportBadQuestion()">反馈</span>
+        <span style="font-size:.78rem;cursor:pointer;user-select:none;color:var(--text-muted);" onclick="reportBadQuestion()">答案有误？点此纠正</span>
       </div>
       <div style="font-size:.7rem;color:var(--text-muted);margin-top:6px;opacity:.7;">💭 ${tip}</div>
       <div id="originalKPContent" style="display:none;margin-top:6px;padding:10px;background:rgba(0,0,0,.03);border-radius:6px;font-size:.82rem;line-height:1.7;color:var(--text);font-weight:400;width:100%;">
@@ -2580,11 +2589,26 @@ function reportBadQuestion() {
   const kp = data.currentKP;
   const q = data.currentQuestion;
   if (!kp || !q) return;
-  // Mark question as done (streak meets effective requirement) so it won't appear again, no penalty
-  q.streak = getReq(kp);
-  saveData(data);
-  refreshQuestionStats();
-  toast('已记录反馈，该题不会再次出现', 'info');
+  const wasMarkedWrong = q._preWrongWeight !== undefined;
+
+  if (wasMarkedWrong) {
+    // 用户认为答案键有误：撤销错误惩罚，记为答对
+    proj().stats.count--;
+    proj().stats.attempts--;
+    kp.weight = q._preWrongWeight;
+    delete q._preWrongWeight;
+    // 预设 streak 使 processAnswer(true) 恰好达到连对要求
+    q.streak = getReq(kp) - 1;
+    processAnswer(true);
+    updateTopBar();
+    toast('已记为答对，感谢反馈', 'success');
+  } else {
+    // 用户答对但题目本身有问题（措辞不清等）：直接跳过
+    q.streak = getReq(kp);
+    saveData(data);
+    refreshQuestionStats();
+    toast('已记录反馈，该题不会再次出现', 'info');
+  }
   nextQuestion();
 }
 
@@ -2707,7 +2731,7 @@ function renderKPItem(list, kp) {
     ? ` · ${Math.round((Date.now() - kp.killedAt) / 3600000)}小时前斩杀`
     : '';
   div.innerHTML = `
-    <div class="kp-info">
+    <div class="kp-info" style="cursor:pointer;" onclick="viewKPQuestions('${kp.id}')" title="点击查看知识点原文及所有题目">
       <div class="kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
       <div class="kp-meta">
         <span class="level-dot ${kp.currentLevel === 'mastered' ? 'level-mastered' : kp.currentLevel === 'short_answer' ? 'level-short' : kp.currentLevel === 'fill_blank' ? 'level-fill' : 'level-choice'}"></span>
@@ -2716,8 +2740,8 @@ function renderKPItem(list, kp) {
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-shrink:0;">
-      ${kp.hidden ? `<button class="btn btn-sm btn-ghost" onclick="unkillKP('${kp.id}')">恢复</button>` : `<button class="btn btn-sm btn-danger" onclick="killKP('${kp.id}'); renderBank();">斩杀</button>`}
-      <button class="btn btn-sm btn-ghost" onclick="resetKP('${kp.id}')">重置</button>
+      ${kp.hidden ? `<button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();unkillKP('${kp.id}')">恢复</button>` : `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();killKP('${kp.id}'); renderBank();">斩杀</button>`}
+      <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();resetKP('${kp.id}')">重置</button>
     </div>
   `;
   list.appendChild(div);
@@ -3437,9 +3461,9 @@ function renderStats() {
   const weak = p.kps.filter(k => !k.hidden && k.currentLevel !== 'mastered').sort((a, b) => b.weight - a.weight).slice(0, 5);
   if (weak.length > 0) {
     document.getElementById('statsWeak').innerHTML = `
-      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px;">🔍 当前最薄弱知识点（按熟练度排序）</p>
+      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px;">🔍 当前最薄弱知识点（按熟练度排序，点击可查看详情）</p>
       ${weak.map((k, i) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;cursor:pointer;" onclick="viewKPQuestions('${k.id}')" title="点击查看知识点原文及所有题目">
           <span>${i+1}. ${escapeHtml((k.content || k.tags.join('·')).slice(0, 50))}${(k.content||'').length > 50 ? '...' : ''}</span>
           <span style="display:flex;gap:12px;color:var(--text-muted);font-size:.75rem;">
             <span>${levelLabel(k.currentLevel)}</span>
