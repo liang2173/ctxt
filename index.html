@@ -1816,9 +1816,11 @@ function renderStudy() {
     const letters = ['A', 'B', 'C', 'D'];
     const origLetters = ['A', 'B', 'C', 'D'];
     const letterMap = {}; // 原始字母 → 混排后字母，用于解析中的字母引用转换
+    const shuffledToContent = {}; // 混排后字母 → 选项原文（用于纠正答案键时回写）
     let shuffledAnswer = 'A';
     indices.forEach((origIdx, newPos) => {
       letterMap[origLetters[origIdx]] = letters[newPos];
+      shuffledToContent[letters[newPos]] = stripped[origIdx];
       const btn = document.createElement('button');
       btn.className = 'option-btn';
       const letter = letters[newPos];
@@ -1827,6 +1829,7 @@ function renderStudy() {
       optList.appendChild(btn);
       if (stripped[origIdx] === correctContent) shuffledAnswer = letter;
     });
+    q._shuffledToContent = shuffledToContent;
     q._shuffledAnswer = shuffledAnswer;
     q._correctContent = correctContent;
     q._letterMap = letterMap;
@@ -1875,8 +1878,8 @@ function renderStudy() {
 function submitChoice(letter, q) {
   const correctAnswer = (q._shuffledAnswer || q.answer.trim().charAt(0)).toUpperCase();
   const isCorrect = letter.toUpperCase() === correctAnswer;
-  // 保存判错前的权重，以便用户反馈答案键有误时回滚
-  if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; }
+  // 保存判错前的权重及用户选的字母，以便反馈纠正时回滚+修正答案键
+  if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userChoice = letter; }
 
   // Disable all options and highlight
   const allBtns = document.querySelectorAll('.option-btn');
@@ -1912,7 +1915,7 @@ function submitAnswer(isForgot) {
       const userAnswers = Array.from(inputs).map(inp => inp.value.trim());
       const results = blanks.map((correct, i) => checkFillAnswer(userAnswers[i] || '', correct));
       const allCorrect = results.every(r => r);
-      if (!allCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; }
+      if (!allCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userBlanks = userAnswers; }
       const answerText = blanks.map((b, i) => `空${i+1}: ${b} ${results[i] ? '✅' : `❌(你的答案: ${userAnswers[i] || '未作答'})`}`).join('；');
       showFeedback(allCorrect, q.explanation, answerText);
       processAnswer(allCorrect);
@@ -1924,7 +1927,7 @@ function submitAnswer(isForgot) {
     } else {
       const userAns = document.getElementById('textInput').value.trim();
       const isCorrect = checkFillAnswer(userAns, q.answer);
-      if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; }
+      if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userFillAnswer = userAns; }
       showFeedback(isCorrect, q.explanation, q.answer);
       processAnswer(isCorrect);
       // Add self-assess appeal for wrong fill_blank answers
@@ -1948,9 +1951,7 @@ function submitAnswer(isForgot) {
 }
 
 function appealFillBlank() {
-  // User claims fill-in-the-blank answer was correct despite machine mismatch.
-  // Undo the double-count from processAnswer(false) that was already called, then
-  // apply correct-answer effects so weight and streak behave correctly.
+  // 用户申诉填空判错：撤销惩罚、修正答案键、记为答对。
   const q = data.currentQuestion;
   const kp = data.currentKP;
   if (!q || !kp) return;
@@ -1962,11 +1963,28 @@ function appealFillBlank() {
     kp.weight = q._preWrongWeight;
     delete q._preWrongWeight;
   }
+  // 真正修正答案键：将用户填的内容追加为可接受答案
+  if (q._userBlanks) {
+    // 多空题：逐空追加用户答案
+    const blanks = q.blanks || [];
+    q._userBlanks.forEach((ans, i) => {
+      if (ans && blanks[i] && !checkFillAnswer(ans, blanks[i])) {
+        blanks[i] = blanks[i] + '，' + ans;
+      }
+    });
+    delete q._userBlanks;
+  } else if (q._userFillAnswer) {
+    // 单空题：追加用户答案为可接受答案
+    if (!checkFillAnswer(q._userFillAnswer, q.answer)) {
+      q.answer = q.answer + '，' + q._userFillAnswer;
+    }
+    delete q._userFillAnswer;
+  }
   // Pre-set streak so processAnswer(true) brings it to exactly the requirement
   q.streak = getReq(kp) - 1;
   processAnswer(true);
   showFeedback(true, q.explanation, q.answer);
-  toast('已记为答对', 'info');
+  toast('已修正答案并记为答对', 'success');
 }
 
 function selfAssessClaim() {
@@ -2592,16 +2610,22 @@ function reportBadQuestion() {
   const wasMarkedWrong = q._preWrongWeight !== undefined;
 
   if (wasMarkedWrong) {
-    // 用户认为答案键有误：撤销错误惩罚，记为答对
+    // 用户认为答案键有误：撤销错误惩罚，修正答案，记为答对
     proj().stats.count--;
     proj().stats.attempts--;
     kp.weight = q._preWrongWeight;
     delete q._preWrongWeight;
+    // 真正修正答案键：将用户选的选项内容写回 answer 字段
+    if (q._userChoice && q._shuffledToContent) {
+      const content = q._shuffledToContent[q._userChoice];
+      if (content) { q.answer = content; }
+    }
+    delete q._userChoice;
     // 预设 streak 使 processAnswer(true) 恰好达到连对要求
     q.streak = getReq(kp) - 1;
     processAnswer(true);
     updateTopBar();
-    toast('已记为答对，感谢反馈', 'success');
+    toast('已修正答案并记为答对，感谢反馈', 'success');
   } else {
     // 用户答对但题目本身有问题（措辞不清等）：直接跳过
     q.streak = getReq(kp);
