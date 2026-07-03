@@ -2607,32 +2607,66 @@ function reportBadQuestion() {
   const kp = data.currentKP;
   const q = data.currentQuestion;
   if (!kp || !q) return;
-  const wasMarkedWrong = q._preWrongWeight !== undefined;
 
-  if (wasMarkedWrong) {
-    // 用户认为答案键有误：撤销错误惩罚，修正答案，记为答对
+  // 选择题：弹出选项面板让用户重新指定正确答案
+  if (q.type === 'choice' && q.options && q.options.length > 0) {
+    showAnswerCorrectionPanel(q, kp);
+    return;
+  }
+
+  // 非选择题：直接跳过
+  q.streak = getReq(kp);
+  saveData(data);
+  refreshQuestionStats();
+  toast('已记录反馈，该题不会再次出现', 'info');
+  nextQuestion();
+}
+
+function showAnswerCorrectionPanel(q, kp) {
+  // 撤销之前的错误惩罚（如果有的话）
+  if (q._preWrongWeight !== undefined) {
     proj().stats.count--;
     proj().stats.attempts--;
     kp.weight = q._preWrongWeight;
     delete q._preWrongWeight;
-    // 真正修正答案键：将用户选的选项内容写回 answer 字段
-    if (q._userChoice && q._shuffledToContent) {
-      const content = q._shuffledToContent[q._userChoice];
-      if (content) { q.answer = content; }
-    }
-    delete q._userChoice;
-    // 预设 streak 使 processAnswer(true) 恰好达到连对要求
-    q.streak = getReq(kp) - 1;
-    processAnswer(true);
-    updateTopBar();
-    toast('已修正答案并记为答对，感谢反馈', 'success');
-  } else {
-    // 用户答对但题目本身有问题（措辞不清等）：直接跳过
-    q.streak = getReq(kp);
-    saveData(data);
-    refreshQuestionStats();
-    toast('已记录反馈，该题不会再次出现', 'info');
   }
+  delete q._userChoice;
+
+  // 去掉选项的字母前缀，展示纯文本
+  const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
+  const letters = ['A', 'B', 'C', 'D'];
+
+  // 替换反馈内容和操作区，展示纠正面板
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback show';
+  fb.style.background = '#fef3c7'; fb.style.color = '#92400e'; fb.style.border = '1px solid #fcd34d';
+  fb.innerHTML = '<strong>⚠️ 请选择本题的正确答案：</strong>';
+
+  const optList = document.getElementById('optionsList');
+  optList.innerHTML = '';
+  optList.style.display = '';
+  stripped.forEach((content, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+    btn.innerHTML = `<span class="opt-letter">${letters[i]}</span><span>${escapeHtml(content)}</span>`;
+    btn.onclick = () => applyAnswerCorrection(q, kp, content);
+    optList.appendChild(btn);
+  });
+
+  document.getElementById('postActions').style.display = 'none';
+  document.getElementById('selfAssess').className = 'self-assess';
+}
+
+function applyAnswerCorrection(q, kp, correctContent) {
+  // 真正修正答案键
+  q.answer = correctContent;
+  // 预设 streak 使 processAnswer(true) 恰好达到连对要求
+  q.streak = getReq(kp) - 1;
+  processAnswer(true);
+  saveData(data);
+  updateTopBar();
+  toast('已修正答案键并记为答对，感谢反馈', 'success');
   nextQuestion();
 }
 
