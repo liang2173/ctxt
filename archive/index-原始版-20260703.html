@@ -1,0 +1,3664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刷题助手 — 沉浸式记忆刷题系统</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #f0f2f5; --card: #fff; --border: #e5e7eb;
+  --primary: #4f46e5; --primary-hover: #4338ca; --primary-light: #eef2ff;
+  --success: #10b981; --success-light: #d1fae5;
+  --danger: #ef4444; --danger-light: #fee2e2;
+  --warning: #f59e0b; --warning-light: #fef3c7;
+  --text: #1f2937; --text-secondary: #6b7280; --text-muted: #9ca3af;
+  --radius: 12px; --radius-sm: 8px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,.08), 0 4px 10px rgba(0,0,0,.05);
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh; }
+
+/* Top Bar */
+.topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 0 24px; height: 60px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); }
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-logo { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+.topbar-center { flex: 1; max-width: 480px; margin: 0 32px; }
+.progress-wrap { display: flex; align-items: center; gap: 12px; }
+.progress-bar { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width .5s ease; }
+.progress-text { font-size: .875rem; color: var(--text-secondary); white-space: nowrap; min-width: 70px; text-align: right; }
+.last-active { font-size: .7rem; color: var(--text-muted); text-align: center; margin-top: 1px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.topbar-stat { text-align: center; }
+.topbar-stat .num { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.topbar-stat .lbl { font-size: .7rem; color: var(--text-muted); }
+
+/* Layout */
+.app-body { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; background: var(--card); border-radius: var(--radius); padding: 4px; margin-bottom: 24px; box-shadow: var(--shadow); }
+.tab-btn { flex: 1; padding: 10px 16px; border: none; background: none; border-radius: var(--radius-sm); font-size: .9rem; cursor: pointer; color: var(--text-secondary); transition: all .2s; font-weight: 500; }
+.tab-btn:hover { color: var(--text); background: var(--bg); }
+.tab-btn.active { background: var(--primary); color: #fff; }
+
+/* Cards */
+.card { background: var(--card); border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.card-header { margin-bottom: 20px; }
+.card-title { font-size: 1.1rem; font-weight: 600; }
+
+/* Question Area */
+.question-type-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: .75rem; font-weight: 600; letter-spacing: .5px; margin-bottom: 12px; }
+.badge-choice { background: #dbeafe; color: #1e40af; }
+.badge-fill { background: var(--warning-light); color: #92400e; }
+.badge-short { background: var(--success-light); color: #065f46; }
+.question-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.question-tag { font-size: .7rem; padding: 2px 8px; border-radius: 4px; background: var(--bg); color: var(--text-muted); }
+.kp-type-progress { font-size: .72rem; color: var(--text-muted); margin-bottom: 12px; display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
+.kp-type-step { padding: 2px 8px; border-radius: 4px; background: var(--bg); font-weight: 500; white-space: nowrap; }
+.kp-type-step.done { background: var(--success-light); color: #065f46; }
+.kp-type-step.current { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+.kp-type-step.none { opacity: .4; }
+.question-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+/* Question action icons */
+.qp-understand-wrap { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.qp-icon-wrap { position: relative; display: flex; align-items: center; }
+.qp-understand-btn, .qp-star-btn { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed var(--text-muted); background: none; cursor: pointer; opacity: .45; transition: all .2s; font-size: .65rem; font-weight: 700; color: var(--text-muted); display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.qp-star-btn { font-size: .7rem; }
+.qp-understand-btn:hover, .qp-star-btn:hover { opacity: 1; border-color: var(--warning); }
+.qp-understand-btn:hover { background: var(--warning-light); }
+.qp-star-btn:hover { color: var(--warning); }
+.qp-understand-btn.flagged { opacity: .8; border-style: solid; border-color: var(--warning); background: var(--warning-light); }
+.qp-star-btn.starred { opacity: .8; border-style: solid; border-color: var(--warning); color: var(--warning); background: var(--warning-light); }
+.qp-icon-tip { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: var(--text); color: #fff; font-size: .7rem; padding: 3px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 10; }
+.qp-icon-wrap:hover .qp-icon-tip { opacity: 1; }
+.qp-badge-understand { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .7rem; font-weight: 600; background: #fef3c7; color: #92400e; margin-left: 6px; }
+
+/* Mode tabs */
+.mode-tabs { display: flex; gap: 2px; margin-bottom: 16px; }
+.mode-tab { padding: 6px 14px; border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-sm); font-size: .82rem; cursor: pointer; color: var(--text-secondary); transition: all .15s; }
+.mode-tab:hover { border-color: var(--primary); color: var(--primary); }
+.mode-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.mode-subtabs { display: flex; gap: 2px; margin-bottom: 12px; margin-left: 4px; }
+.mode-subtab { padding: 4px 12px; border: none; background: none; font-size: .78rem; cursor: pointer; color: var(--text-muted); border-radius: var(--radius-sm); transition: all .15s; }
+.mode-subtab:hover { color: var(--primary); }
+.mode-subtab.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+.question-level { font-size: .8rem; color: var(--text-muted); }
+.question-text { font-size: 1.2rem; font-weight: 600; line-height: 1.8; margin-bottom: 24px; color: var(--text); }
+
+/* Options */
+.options-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+.option-btn { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: pointer; font-size: 1rem; transition: all .15s; text-align: left; color: var(--text); }
+.option-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+.option-btn .opt-letter { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bg); font-weight: 700; font-size: .85rem; flex-shrink: 0; }
+.option-btn.correct { border-color: var(--success); background: var(--success-light); }
+.option-btn.correct .opt-letter { background: var(--success); color: #fff; }
+.option-btn.wrong { border-color: var(--danger); background: var(--danger-light); }
+.option-btn.wrong .opt-letter { background: var(--danger); color: #fff; }
+.option-btn:disabled { pointer-events: none; opacity: .85; }
+
+/* Input */
+.input-wrap { margin-bottom: 20px; }
+.input-wrap input, .input-wrap textarea { width: 100%; padding: 14px 18px; border: 2px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem; font-family: inherit; transition: border-color .15s; outline: none; }
+.input-wrap input:focus, .input-wrap textarea:focus { border-color: var(--primary); }
+.input-wrap textarea { min-height: 120px; resize: vertical; }
+.multi-blank-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.multi-blank-row .blank-label { font-size: .85rem; color: var(--text-secondary); white-space: nowrap; min-width: 32px; }
+.multi-blank-row input { flex: 1; padding: 10px 14px; border: 2px solid var(--border); border-radius: var(--radius-sm); font-size: .95rem; font-family: inherit; transition: border-color .15s; outline: none; }
+.multi-blank-row input:focus { border-color: var(--primary); }
+
+/* Buttons */
+.btn { padding: 10px 24px; border: none; border-radius: var(--radius-sm); font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn:disabled { opacity: .5; pointer-events: none; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #059669; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-ghost { background: none; color: var(--text-secondary); }
+.btn-ghost:hover { background: var(--bg); }
+.btn-sm { padding: 6px 14px; font-size: .8rem; }
+.btn-lg { padding: 14px 32px; font-size: 1rem; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+
+/* Feedback */
+.feedback { padding: 16px; border-radius: var(--radius-sm); margin: 16px 0; font-weight: 500; display: none; }
+.feedback.show { display: block; }
+.feedback.correct { background: var(--success-light); color: #065f46; border: 1px solid #a7f3d0; }
+.feedback.wrong { background: var(--danger-light); color: #991b1b; border: 1px solid #fecaca; }
+.feedback .explanation { margin-top: 8px; font-weight: 400; font-size: .9rem; opacity: .85; }
+
+/* Self-assessment */
+.self-assess { display: none; margin-top: 16px; }
+.self-assess.show { display: block; }
+.self-assess .answer-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 500px) { .self-assess .answer-compare { grid-template-columns: 1fr; } }
+.answer-box { padding: 16px; border-radius: var(--radius-sm); border: 2px solid var(--border); }
+.answer-box .label { font-size: .75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+.answer-box .content { font-size: .95rem; line-height: 1.6; }
+
+/* Celebration overlay */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.overlay-card { background: var(--card); border-radius: var(--radius); padding: 48px; text-align: center; max-width: 420px; box-shadow: var(--shadow-lg); }
+.overlay-card h2 { font-size: 1.8rem; margin-bottom: 12px; }
+.overlay-card p { color: var(--text-secondary); margin-bottom: 24px; }
+.overlay-emoji { font-size: 4rem; margin-bottom: 16px; }
+
+/* Import area */
+.import-section { background: var(--card); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+.import-section h3 { font-size: 1rem; margin-bottom: 16px; }
+.file-drop { border: 2px dashed var(--border); border-radius: var(--radius-sm); padding: 32px 24px; text-align: center; cursor: pointer; transition: all .2s; margin-bottom: 16px; }
+.file-drop:hover, .file-drop.drag-over { border-color: var(--primary); background: var(--primary-light); }
+.file-drop p { color: var(--text-secondary); font-size: .9rem; }
+.file-drop .icon { font-size: 2rem; margin-bottom: 8px; }
+.import-or { text-align: center; color: var(--text-muted); font-size: .8rem; margin: 16px 0; position: relative; }
+.import-or::before, .import-or::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--border); }
+.import-or::before { left: 0; } .import-or::after { right: 0; }
+
+/* Project selector in topbar */
+.project-select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; font-size: .8rem; color: var(--text); cursor: pointer; outline: none; max-width: 140px; }
+.project-select:focus { border-color: var(--primary); }
+
+/* AI Progress Panel */
+.ai-progress-panel { background: var(--card); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.ai-progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; font-size: .95rem; }
+.ai-progress-bar-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ai-progress-bar { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.ai-progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #818cf8); border-radius: 4px; transition: width .5s ease; }
+.ai-progress-text { font-size: .8rem; color: var(--text-secondary); white-space: nowrap; }
+.ai-stage-indicators { display: flex; gap: 16px; margin-bottom: 8px; flex-wrap: wrap; }
+.ai-stage { font-size: .78rem; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+.ai-stage.active { color: var(--primary); font-weight: 600; }
+.ai-stage.done { color: var(--success); }
+.ai-stage.done::after { content: ' ✓'; }
+
+/* AI Summary Cards */
+.ai-summary { background: var(--card); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.ai-summary-header { font-size: .95rem; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.ai-summary-cards { display: flex; flex-direction: column; gap: 10px; max-height: 400px; overflow-y: auto; }
+.ai-summary-card { background: var(--bg); border-radius: var(--radius-sm); padding: 14px 18px; border-left: 3px solid var(--primary); }
+.ai-summary-card-title { font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.ai-summary-card-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ai-summary-card-tags { font-size: .75rem; color: var(--text-muted); margin-top: 4px; }
+
+/* Batch summary KP cards */
+.batch-kp-list { display: flex; flex-direction: column; gap: 10px; max-height: 500px; overflow-y: auto; text-align: left; margin: 12px 0; }
+.batch-kp-card { background: var(--bg); border-radius: var(--radius-sm); padding: 14px 18px; border-left: 3px solid var(--success); transition: all .2s; }
+.batch-kp-card.batch-kp-weak { border-left-color: var(--danger); background: #fff5f5; }
+.batch-kp-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.batch-kp-idx { font-weight: 700; font-size: .8rem; color: var(--text-muted); min-width: 24px; }
+.batch-kp-status { font-size: .78rem; color: var(--text-secondary); }
+.batch-kp-weight { font-size: .75rem; color: var(--text-muted); margin-left: auto; }
+.batch-kp-content { font-size: .9rem; line-height: 1.7; color: var(--text); margin-bottom: 8px; white-space: pre-wrap; word-break: break-word; }
+.batch-kp-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: .72rem; color: var(--text-muted); margin-bottom: 10px; align-items: center; }
+.batch-kp-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .68rem; font-weight: 600; }
+.batch-kp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.batch-kp-actions .btn-outline { border: 1px solid var(--border); background: var(--card); color: var(--text-secondary); }
+.batch-kp-actions .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+
+/* Question viewer overlay */
+.qv-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+.qv-card { background: var(--card); border-radius: var(--radius); padding: 32px; max-width: 640px; width: 100%; max-height: 80vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
+.qv-card h3 { font-size: 1.1rem; margin-bottom: 16px; }
+.qv-question { background: var(--bg); border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 10px; }
+.qv-q-type { font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-bottom: 6px; display: inline-block; }
+.qv-q-type.qv-choice { background: #dbeafe; color: #1e40af; }
+.qv-q-type.qv-fill { background: #fef3c7; color: #92400e; }
+.qv-q-type.qv-short { background: #d1fae5; color: #065f46; }
+.qv-q-text { font-size: .9rem; color: var(--text); margin-bottom: 6px; }
+.qv-q-answer { font-size: .82rem; color: var(--success); }
+.qv-q-answer strong { color: var(--text); }
+.ai-badge-choice { font-size: .72rem; padding: 2px 8px; border-radius: 10px; background: #dbeafe; color: #1e40af; font-weight: 500; }
+.ai-badge-fill { font-size: .72rem; padding: 2px 8px; border-radius: 10px; background: #fef3c7; color: #92400e; font-weight: 500; }
+.ai-badge-short { font-size: .72rem; padding: 2px 8px; border-radius: 10px; background: #d1fae5; color: #065f46; font-weight: 500; }
+
+/* Streaming output */
+.stream-output { background: #1e1e2e; color: #cdd6f4; border-radius: var(--radius-sm); padding: 12px; margin-top: 8px; max-height: 180px; overflow-y: auto; font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace; font-size: .72rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+.stream-toggle { font-size: .75rem; color: var(--primary); cursor: pointer; user-select: none; }
+
+/* Toggle switch */
+.toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 24px; transition: .2s; }
+.toggle-slider::before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+.toggle-switch input:checked + .toggle-slider { background: var(--primary); }
+.toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
+
+/* KP list */
+.kp-list { display: flex; flex-direction: column; gap: 8px; max-height: 500px; overflow-y: auto; }
+.kp-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: var(--bg); border-radius: var(--radius-sm); gap: 12px; }
+.kp-item .kp-info { flex: 1; min-width: 0; }
+.kp-item .kp-content { font-weight: 500; font-size: .9rem; line-height: 1.5; word-break: break-word; }
+.kp-item .kp-meta { font-size: .75rem; color: var(--text-muted); margin-top: 2px; }
+.kp-item.killed { opacity: .5; }
+.level-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.level-choice { background: #93c5fd; }
+.level-fill { background: #fcd34d; }
+.level-short { background: #6ee7b7; }
+.level-mastered { background: var(--success); }
+
+/* Settings */
+.setting-row { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.setting-row:last-child { border-bottom: none; }
+.setting-label { font-weight: 500; }
+.setting-desc { font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
+
+/* Loading spinner */
+.spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Toast */
+.toast-container { position: fixed; top: 72px; right: 16px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.toast { padding: 12px 20px; border-radius: var(--radius-sm); font-size: .9rem; font-weight: 500; box-shadow: var(--shadow-md); animation: toastIn .3s ease; max-width: 360px; }
+.toast.success { background: var(--success); color: #fff; }
+.toast.error { background: var(--danger); color: #fff; }
+.toast.info { background: var(--primary); color: #fff; }
+@keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Confetti */
+.confetti-piece { position: fixed; width: 10px; height: 10px; top: -20px; z-index: 1001; pointer-events: none; animation: confetti-fall linear forwards; }
+@keyframes confetti-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(720deg); opacity: 0; } }
+
+/* Undo bar */
+.undo-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 20px; border-radius: 24px; font-size: .85rem; display: flex; align-items: center; gap: 12px; z-index: 500; box-shadow: var(--shadow-lg); animation: slideUp .3s ease; }
+.undo-bar .btn { padding: 4px 12px; font-size: .8rem; }
+@keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+
+/* Responsive */
+.page-footer { text-align: center; padding: 24px 16px 32px; font-size: .75rem; color: var(--text-muted); max-width: 720px; margin: 0 auto; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .topbar { padding: 0 12px; height: 50px; }
+  .topbar-center { display: none; }
+  .topbar-stat .num { font-size: .9rem; }
+  .card { padding: 20px; }
+  .question-text { font-size: 1.05rem; }
+  .tabs { margin-bottom: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="topbar-logo">🧠 刷题助手</span>
+    <select id="projectSelect" class="project-select" onchange="switchProject(this.value)" title="切换项目"></select>
+  </div>
+  <div class="topbar-center">
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-text" id="progressText">0/0</span>
+    </div>
+    <div class="last-active" id="lastActive" style="display:none;"></div>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-stat"><div class="num" id="todayCount">0</div><div class="lbl">今日已刷</div></div>
+    <div class="topbar-stat"><div class="num" id="accuracyVal">-</div><div class="lbl">正确率</div></div>
+  </div>
+</div>
+
+<div class="app-body">
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" data-tab="study">📝 刷题</button>
+  <button class="tab-btn" data-tab="bank">📚 题库</button>
+  <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+</div>
+
+<!-- Study View -->
+<div id="view-study" class="view">
+  <!-- Mode tabs -->
+  <div class="mode-tabs" id="modeTabs" style="flex-wrap:wrap;gap:4px;">
+    <button class="mode-tab active" data-mode="normal" onclick="setStudyMode('normal')">全部题目</button>
+    <button class="mode-tab" data-mode="wrongbook" onclick="setStudyMode('wrongbook')">★ 错题本</button>
+    <button class="mode-tab" data-mode="understand" onclick="setStudyMode('understand')">! 仅了解</button>
+    <select id="batchSelect" onchange="switchBatch(parseInt(this.value))" style="display:none;margin-left:8px;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.8rem;background:var(--card);color:var(--text);cursor:pointer;max-width:200px;"></select>
+  </div>
+  <!-- Wrongbook sub-tabs -->
+  <div class="mode-subtabs" id="wrongbookSubtabs" style="display:none;">
+    <button class="mode-subtab active" data-sub="active" onclick="setWrongbookSub('active')">待攻克</button>
+    <button class="mode-subtab" data-sub="mastered" onclick="setWrongbookSub('mastered')">已攻克</button>
+    <button class="mode-subtab" style="margin-left:8px;font-weight:400;opacity:.7;" onclick="printWrongbook()">🖨 打印错题本</button>
+  </div>
+  <!-- Understand-only list -->
+  <div class="card" id="understandList" style="display:none;margin-bottom:16px;">
+    <p style="text-align:center;color:var(--text-muted);padding:16px;" id="understandListMsg">暂无仅了解的知识点</p>
+    <div id="understandListItems"></div>
+  </div>
+  <!-- No questions state -->
+  <div class="card" id="emptyState" style="text-align:center;">
+    <div style="font-size:3rem;margin-bottom:12px;" id="emptyIcon">📖</div>
+    <h2 style="margin-bottom:8px;" id="emptyTitle">还没有题目</h2>
+    <p style="color:var(--text-secondary);margin-bottom:8px;" id="emptyDesc">上传知识点文档或粘贴文本，让 AI 帮你生成题目</p>
+    <p style="color:var(--text-muted);font-size:.82rem;margin-bottom:12px;" id="emptyTip">💡 做题是为了记忆，不是为了做对。选对不是终点——试着在脑子里复述一遍完整的定义。</p>
+    <div id="emptySetupGuide" style="display:none;text-align:left;max-width:360px;margin:0 auto 16px;background:var(--primary-light);border-radius:8px;padding:16px;font-size:.82rem;line-height:1.8;"></div>
+    <button class="btn btn-primary btn-lg" onclick="switchTab('bank')" id="emptyBtn">去导入题目</button>
+  </div>
+
+  <!-- Batch summary card -->
+  <div class="card" id="batchSummary" style="display:none;text-align:center;"></div>
+
+  <!-- Question card -->
+  <div class="card" id="questionCard" style="display:none;">
+    <div class="question-meta">
+      <span class="question-type-badge" id="qBadge"></span>
+      <span class="question-level" id="qLevel"></span>
+      <div class="qp-understand-wrap" id="qpUnderstandWrap" style="display:none;">
+        <div class="qp-icon-wrap">
+          <button class="qp-understand-btn" id="qpUnderstandBtn" onclick="toggleUnderstandOnly()">!</button>
+          <span class="qp-icon-tip" id="qpUnderstandTip">标记为了解型</span>
+        </div>
+        <div class="qp-icon-wrap">
+          <button class="qp-star-btn" id="qpStarBtn" onclick="toggleWrongBook()">☆</button>
+          <span class="qp-icon-tip" id="qpStarTip">加入错题本</span>
+        </div>
+      </div>
+    </div>
+    <div class="question-tags" id="qTags"></div>
+    <div class="kp-type-progress" id="kpTypeProgress"></div>
+    <div class="question-text" id="qText"></div>
+
+    <!-- Choice options -->
+    <div class="options-list" id="optionsList"></div>
+
+    <!-- Fill/Short input -->
+    <div class="input-wrap" id="textInputWrap" style="display:none;">
+      <input type="text" id="textInput" placeholder="输入答案..." autocomplete="off">
+    </div>
+    <div class="input-wrap" id="multiBlankWrap" style="display:none;">
+      <div id="multiBlankInputs"></div>
+    </div>
+    <div class="input-wrap" id="textareaInputWrap" style="display:none;">
+      <textarea id="textareaInput" placeholder="请回忆并输入相关内容..."></textarea>
+    </div>
+    <button class="btn btn-primary" id="submitBtn" style="display:none;" onclick="submitAnswer()">提交答案</button>
+    <button class="btn btn-sm btn-ghost" id="forgotBtn" style="display:none;margin-left:8px;" onclick="submitAnswer(true)">想不起来了，显示答案</button>
+
+    <!-- Feedback -->
+    <div class="feedback" id="feedback"></div>
+
+    <!-- Self-assessment for short answer -->
+    <div class="self-assess" id="selfAssess">
+      <div class="answer-compare">
+        <div class="answer-box"><div class="label">你的答案</div><div class="content" id="userAnswerDisplay"></div></div>
+        <div class="answer-box"><div class="label">标准答案</div><div class="content" id="modelAnswerDisplay"></div></div>
+      </div>
+      <p style="margin-bottom:6px;font-size:.82rem;color:var(--text-muted);">对比后，如认为自己的表述与原文意思一致，可点下方按钮标记为答对</p>
+      <div class="btn-row">
+        <button class="btn btn-sm btn-success" onclick="selfAssessClaim()">我认为答对了 ✓</button>
+        <button class="btn btn-sm btn-ghost" onclick="nextQuestion()" style="margin-left:12px;">下一题 →（默认按答错）</button>
+      </div>
+    </div>
+
+    <!-- Post-answer actions -->
+    <div class="btn-row" id="postActions" style="display:none;">
+      <button class="btn btn-lg btn-primary" id="nextBtn" onclick="nextQuestion()">下一题 →</button>
+      <button class="btn btn-ghost" onclick="killCurrent()">🔪 斩杀</button>
+    </div>
+  </div>
+
+  <!-- All done state -->
+  <div class="card" id="doneState" style="display:none;text-align:center;">
+    <div style="font-size:4rem;margin-bottom:12px;">🎉</div>
+    <h2>全部掌握！</h2>
+    <p style="color:var(--text-secondary);">所有知识点都已刷完</p>
+  </div>
+</div>
+
+<!-- Bank View -->
+<div id="view-bank" class="view" style="display:none;">
+
+  <!-- Project Management -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>📁 项目管理</h3>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <input type="text" id="newProjectName" placeholder="输入新项目名称（如：高考生物）" style="flex:1;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+      <button class="btn btn-primary btn-sm" onclick="createProjectFromInput()">+ 新建项目</button>
+    </div>
+    <div class="kp-list" id="projectList" style="max-height:260px;"></div>
+  </div>
+
+  <!-- AI Import -->
+  <div class="import-section">
+    <h3>🤖 AI 智能导入（推荐）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">上传 .docx 或 .txt 文档，AI 会自动拆解知识点并生成选择题、填空题、简答题</p>
+    <div class="file-drop" id="fileDrop">
+      <div class="icon">📁</div>
+      <p>点击上传或拖拽文件到此处</p>
+      <p style="font-size:.75rem;color:var(--text-muted);">支持 .docx / .txt</p>
+      <input type="file" id="fileInput" accept=".docx,.txt" style="display:none;">
+    </div>
+    <div class="import-or">或者粘贴文本</div>
+    <div class="input-wrap">
+      <textarea id="pasteText" placeholder="直接粘贴知识点文本...&#10;&#10;例如：&#10;拉采尔是近代人文地理学的重要奠基人之一，他提出了...&#10;赫特纳是区域地理学派的代表人物，主张..."></textarea>
+    </div>
+    <div id="aiStatus" style="margin-bottom:12px;font-size:.85rem;"></div>
+    <!-- AI Progress Panel -->
+    <div class="ai-progress-panel" id="aiProgressPanel" style="display:none;">
+      <div class="ai-progress-header">
+        <span id="aiProgressTitle">🤖 AI 正在生成题目...</span>
+        <span class="stream-toggle" onclick="toggleStream()">查看原始输出</span>
+      </div>
+      <div class="ai-progress-bar-wrap">
+        <div class="ai-progress-bar"><div class="ai-progress-fill" id="aiProgressFill" style="width:0%"></div></div>
+        <span class="ai-progress-text" id="aiProgressText">准备中...</span>
+      </div>
+      <div class="ai-stage-indicators" id="aiStageIndicators">
+        <span class="ai-stage" id="stageAnalyze">🔍 分析知识点</span>
+        <span class="ai-stage" id="stageChoice">📝 选择题</span>
+        <span class="ai-stage" id="stageFill">✏️ 填空题</span>
+        <span class="ai-stage" id="stageShort">📄 简答题</span>
+      </div>
+      <div class="stream-output" id="streamOutput" style="max-height:180px;"><div id="streamContent"></div></div>
+    </div>
+    <!-- AI Result Summary -->
+    <div class="ai-summary" id="aiSummary" style="display:none;"></div>
+    <button class="btn btn-primary btn-lg" id="aiGenerateBtn" onclick="aiGenerate()">🚀 AI 生成题目</button>
+  </div>
+
+  <!-- Manual Import -->
+  <div class="import-section">
+    <h3>✏️ 手动添加题目</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">适用于已有格式化题目的情况。支持格式：<code>题目|答案</code> 或 <code>题目=答案</code>，每行一题</p>
+    <div class="input-wrap">
+      <textarea id="manualText" placeholder="中国的首都是哪里？|北京&#10;1+1等于几？=2&#10;以下哪个是编程语言？&#10;A. Java&#10;B. 英语&#10;C. 数学&#10;D. 物理&#10;答案：A"></textarea>
+    </div>
+    <button class="btn btn-primary" onclick="manualImport()">导入题目</button>
+  </div>
+
+  <!-- Knowledge Point List -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 id="kpListTitle">知识点列表</h3>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm btn-ghost" onclick="exportCurrentProject()">导出本项目</button>
+        <button class="btn btn-sm btn-ghost" onclick="exportData()">导出全部</button>
+        <button class="btn btn-sm btn-danger" onclick="clearAll()">清空全部</button>
+      </div>
+    </div>
+    <div class="kp-list" id="kpList">
+      <p style="text-align:center;color:var(--text-muted);padding:24px;">暂无知识点</p>
+    </div>
+  </div>
+</div>
+
+<!-- Settings View -->
+<div id="view-settings" class="view" style="display:none;">
+  <!-- Stats Panel -->
+  <div class="card" id="statsPanel">
+    <h3 style="margin-bottom:16px;">📊 学习统计</h3>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;" id="statsNumbers"></div>
+    <div style="background:var(--bg);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:8px;" id="statsWeak"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:16px;">API 设置</h3>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">DeepSeek API Key</div>
+        <div class="setting-desc">Key 仅存储在你的浏览器本地，不会上传到任何服务器</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="password" id="apiKeyInput" placeholder="sk-..." style="width:240px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+        <button class="btn btn-sm btn-primary" onclick="saveApiKey()">保存</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">AI 模型</div>
+      </div>
+      <select id="modelSelect" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;">
+        <option value="deepseek-chat">deepseek-chat</option>
+      </select>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:16px;">学习设置</h3>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">回顾已完成批次</div>
+        <div class="setting-desc">开启后，已掌握的批次也会出现在刷题中，方便考前全面复习</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="reviewModeToggle" onchange="toggleReviewMode(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">定期复习间隔（天）</div>
+        <div class="setting-desc">已掌握的知识点超过此天数后，自动回到简答题阶段。期末建议 2 天，日常可设 7 天，0 = 关闭</div>
+      </div>
+      <input type="number" id="reviewIntervalInput" value="2" min="0" max="30" style="width:70px;padding:6px 10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;text-align:center;outline:none;" onchange="setReviewInterval(parseInt(this.value)||0)">
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:16px;">数据管理</h3>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="exportCurrentProject()">导出当前项目 (JSON)</button>
+      <button class="btn btn-ghost" onclick="exportData()">导出全部项目 (JSON)</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('importFileInput').click()">导入题库 (JSON)</button>
+      <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="importData(event)">
+      <button class="btn btn-danger" onclick="clearAll()">清空所有数据</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Undo kill bar -->
+<div class="undo-bar" id="undoBar" style="display:none;">
+  <span>🔪 已斩杀</span>
+  <button class="btn btn-sm" style="background:#fff;color:var(--text);" onclick="undoKill()">↩ 撤销</button>
+</div>
+
+<script>
+// ──────────────────────────────────────
+// 1. UTILITY
+// ──────────────────────────────────────
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+
+// ──────────────────────────────────────
+// 2. DOCX PARSER (minimal, zero-dependency)
+// ──────────────────────────────────────
+const DocxParser = {
+  // Helper: decompress a deflate-raw buffer to string
+  async _inflate(compData) {
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    writer.write(compData);
+    writer.close();
+    const reader = ds.readable.getReader();
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    const total = chunks.reduce((s, c) => s + c.length, 0);
+    const decomp = new Uint8Array(total);
+    let o = 0;
+    for (const c of chunks) { decomp.set(c, o); o += c.length; }
+    return new TextDecoder().decode(decomp);
+  },
+
+  // Parse numbering.xml to map numId -> ilvl -> format string
+  _parseNumbering(xmlStr) {
+    const map = {}; // { numId: { ilvl: format } }
+    const xmlDoc = new DOMParser().parseFromString(xmlStr, 'text/xml');
+    const NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    // Build abstractNumId -> ilvl -> lvlText map
+    const abstractMap = {};
+    const absNums = xmlDoc.getElementsByTagNameNS(NS, 'abstractNum');
+    for (const an of absNums) {
+      const absId = an.getAttributeNS(NS, 'abstractNumId') || an.getAttribute('w:abstractNumId');
+      const lvlMap = {};
+      const lvls = an.getElementsByTagNameNS(NS, 'lvl');
+      for (const lvl of lvls) {
+        const ilvl = (lvl.getAttributeNS(NS, 'ilvl') || lvl.getAttribute('w:ilvl') || '0');
+        const lvlText = lvl.getElementsByTagNameNS(NS, 'lvlText')[0];
+        const val = lvlText ? (lvlText.getAttributeNS(NS, 'val') || lvlText.getAttribute('w:val') || '%1.') : '%1.';
+        lvlMap[ilvl] = val;
+      }
+      abstractMap[absId] = lvlMap;
+    }
+    // Map numId -> abstractNumId
+    const nums = xmlDoc.getElementsByTagNameNS(NS, 'num');
+    for (const num of nums) {
+      const numId = num.getAttributeNS(NS, 'numId') || num.getAttribute('w:numId');
+      const ref = num.getElementsByTagNameNS(NS, 'abstractNumId')[0];
+      const absId = ref ? (ref.getAttributeNS(NS, 'val') || ref.getAttribute('w:val')) : null;
+      if (absId && abstractMap[absId]) {
+        map[numId] = abstractMap[absId];
+      }
+    }
+    return map;
+  },
+
+  async extractText(file) {
+    const buf = await file.arrayBuffer();
+    const view = new DataView(buf);
+    const eocdOff = (() => {
+      const len = view.byteLength;
+      for (let i = len - 22; i >= Math.max(0, len - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) return i;
+      }
+      return -1;
+    })();
+    if (eocdOff === -1) throw new Error('无法解析文件：不是有效的 ZIP/DOCX 格式');
+
+    const cdOff = view.getUint32(eocdOff + 16, true);
+    const cdSize = view.getUint32(eocdOff + 12, true);
+    let docOff, docCSize, docMethod, numOff, numCSize, numMethod;
+    let imageCount = 0;
+    let pos = cdOff;
+    const cdEnd = cdOff + cdSize;
+    while (pos < cdEnd) {
+      if (view.getUint32(pos, true) !== 0x02014b50) break;
+      const method = view.getUint16(pos + 10, true);
+      const cSize = view.getUint32(pos + 20, true);
+      const fnLen = view.getUint16(pos + 28, true);
+      const extraLen = view.getUint16(pos + 30, true);
+      const commentLen = view.getUint16(pos + 32, true);
+      const localOff = view.getUint32(pos + 42, true);
+      const fnBytes = new Uint8Array(buf, pos + 46, fnLen);
+      const fn = new TextDecoder().decode(fnBytes);
+      if (fn === 'word/document.xml') {
+        let lp = localOff;
+        const lfnLen = view.getUint16(lp + 26, true);
+        const lexLen = view.getUint16(lp + 28, true);
+        docOff = lp + 30 + lfnLen + lexLen;
+        docCSize = cSize;
+        docMethod = method;
+      }
+      if (fn === 'word/numbering.xml') {
+        let lp = localOff;
+        const lfnLen = view.getUint16(lp + 26, true);
+        const lexLen = view.getUint16(lp + 28, true);
+        numOff = lp + 30 + lfnLen + lexLen;
+        numCSize = cSize;
+        numMethod = method;
+      }
+      if (fn.startsWith('word/media/') && /\.(png|jpg|jpeg|gif|bmp|svg|webp)$/i.test(fn)) {
+        imageCount++;
+      }
+      pos += 46 + fnLen + extraLen + commentLen;
+    }
+    if (docOff === undefined) throw new Error('DOCX 中未找到 word/document.xml');
+
+    // Decompress document.xml
+    const docComp = new Uint8Array(buf, docOff, docCSize);
+    const docXmlStr = docMethod === 8 ? await this._inflate(docComp) : new TextDecoder().decode(docComp);
+
+    // Parse numbering.xml if present
+    let numFormatMap = {};
+    if (numOff !== undefined) {
+      const numComp = new Uint8Array(buf, numOff, numCSize);
+      const numXmlStr = numMethod === 8 ? await this._inflate(numComp) : new TextDecoder().decode(numComp);
+      numFormatMap = this._parseNumbering(numXmlStr);
+    }
+
+    const NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const xmlDoc = new DOMParser().parseFromString(docXmlStr, 'text/xml');
+    const paras = xmlDoc.getElementsByTagNameNS(NS, 'p');
+    const result = [];
+    // Track per-list counters for auto-numbering
+    const listCounters = {}; // { numId: { ilvl: count } }
+
+    for (const p of paras) {
+      // Check for auto-numbering
+      const numPr = p.getElementsByTagNameNS(NS, 'numPr')[0];
+      let autoNum = '';
+      if (numPr) {
+        const numIdEl = numPr.getElementsByTagNameNS(NS, 'numId')[0];
+        const ilvlEl = numPr.getElementsByTagNameNS(NS, 'ilvl')[0];
+        const numId = numIdEl ? (numIdEl.getAttributeNS(NS, 'val') || numIdEl.getAttribute('w:val')) : null;
+        const ilvl = ilvlEl ? (ilvlEl.getAttributeNS(NS, 'val') || ilvlEl.getAttribute('w:val') || '0') : '0';
+        if (numId) {
+          if (!listCounters[numId]) listCounters[numId] = {};
+          if (!listCounters[numId][ilvl]) listCounters[numId][ilvl] = 0;
+          listCounters[numId][ilvl]++;
+          const count = listCounters[numId][ilvl];
+          const fmtMap = numFormatMap[numId];
+          const lvlFmt = (fmtMap && fmtMap[ilvl]) ? fmtMap[ilvl] : '%1.';
+          autoNum = lvlFmt.replace('%1', count);
+        }
+      } else {
+        // Reset counters when encountering non-numbered paragraph? No — keep them.
+      }
+
+      // Iterate runs to preserve bold formatting as **...** marks
+      const runs = p.getElementsByTagNameNS(NS, 'r');
+      let txt = '';
+      for (const r of runs) {
+        const rPr = r.getElementsByTagNameNS(NS, 'rPr')[0];
+        let isBold = false;
+        if (rPr) {
+          const bEl = rPr.getElementsByTagNameNS(NS, 'b')[0];
+          if (bEl) {
+            const val = bEl.getAttributeNS(NS, 'val') || bEl.getAttribute('w:val');
+            isBold = val !== 'false' && val !== '0';
+          }
+        }
+        const tNodes = r.getElementsByTagNameNS(NS, 't');
+        let runText = '';
+        for (const t of tNodes) { runText += t.textContent || ''; }
+        if (runText) {
+          txt += isBold ? '**' + runText + '**' : runText;
+        }
+      }
+      if (txt.trim()) {
+        result.push(autoNum ? autoNum + txt.trim() : txt.trim());
+      } else if (autoNum) {
+        // Auto-numbered paragraph with no text (e.g. just the number)
+        result.push(autoNum);
+      }
+    }
+    return { text: result.join('\n\n'), imageCount: imageCount };
+  }
+};
+
+// ──────────────────────────────────────
+// 3. DATA STORE
+// ──────────────────────────────────────
+const STORE_KEY = 'quiz_app_data';
+const BACKUP_KEY = 'quiz_app_data_backup';
+const SETTINGS_KEY = 'quiz_app_settings';
+
+function loadData() {
+  const tryParse = (raw) => {
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Migrate old flat format to project-based format
+    if (!parsed.projects && parsed.kps) {
+      const p = {
+        id: uid(), name: '默认项目',
+        kps: parsed.kps.map((kp, i) => { kp.batch = kp.batch || 1; kp.hidden = kp.hidden || kp.killed || false; kp.killedAt = kp.killedAt || null; kp.respawnDays = kp.respawnDays || RESPAWN_DAYS; return kp; }),
+        stats: parsed.stats || { today: '', count: 0, correct: 0, attempts: 0 },
+        coolingPool: parsed.coolingPool || [],
+        lastKilled: parsed.lastKilled || null,
+        _celebrated: false,
+        activeBatch: 1
+      };
+      return { projects: [p], activeProjectId: null };
+    }
+    if (!parsed.projects) parsed.projects = [];
+    return parsed;
+  };
+
+  // Fast path: raw parse only, no migrations — used for backup recovery
+  const rawParse = (raw) => {
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (obj && obj.projects && obj.projects.length > 0) return obj;
+    return null;
+  };
+
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return { projects: [], activeProjectId: null };
+    const result = tryParse(raw);
+    if (result) return result;
+    // tryParse returned null (should not happen for valid raw, but guard)
+    return { projects: [], activeProjectId: null };
+  } catch {
+    // Main data corrupted or migration bug — try backup with minimal processing
+    try {
+      const backupRaw = localStorage.getItem(BACKUP_KEY);
+      const recovered = rawParse(backupRaw);  // skip migrations, use as-is
+      if (recovered) {
+        // Restore backup to main key so next load succeeds
+        localStorage.setItem(STORE_KEY, backupRaw);
+        setTimeout(() => toast('⚠️ 检测到数据异常，已从本地备份恢复上次进度', 'warning'), 800);
+        return recovered;
+      }
+    } catch {}
+    return { projects: [], activeProjectId: null };
+  }
+}
+
+function saveData(d) {
+  try {
+    const json = JSON.stringify(d);
+    // Write backup first, then main — so backup always has the last good state
+    localStorage.setItem(BACKUP_KEY, json);
+    localStorage.setItem(STORE_KEY, json);
+  } catch(e) { toast('存储空间不足，请清理一些数据', 'error'); }
+}
+
+// Active project helper — always returns a valid project, creating one if needed
+function proj() {
+  if (!data.projects || data.projects.length === 0) {
+    const p = { id: uid(), name: '默认项目', kps: [], stats: { today: '', count: 0, correct: 0, attempts: 0 }, coolingPool: [], lastKilled: null, _celebrated: false, activeBatch: 1, reviewMode: false, reviewIntervalDays: DEFAULT_REVIEW_DAYS };
+    data.projects = [p];
+    data.activeProjectId = p.id;
+    saveData(data);
+  }
+  if (!data.activeProjectId || !data.projects.find(p => p.id === data.activeProjectId)) {
+    data.activeProjectId = data.projects[0].id;
+  }
+  const p = data.projects.find(p => p.id === data.activeProjectId);
+  return p || data.projects[0];
+}
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : { apiKey: '', model: 'deepseek-chat' };
+  } catch { return { apiKey: '', model: 'deepseek-chat' }; }
+}
+
+function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+let data = loadData();
+let settings = loadSettings();
+
+// Reset today stats if new day (all projects)
+const todayStr = new Date().toDateString();
+if (data.projects) {
+  data.projects.forEach(p => {
+    if (!p.stats) p.stats = { today: '', count: 0, correct: 0, attempts: 0 };
+    if (p.stats.today !== todayStr) { p.stats.today = todayStr; p.stats.count = 0; }
+    if (!p.coolingPool) p.coolingPool = [];
+    if (p.lastKilled === undefined) p.lastKilled = null;
+    if (p._celebrated === undefined) p._celebrated = false;
+  });
+}
+// Ensure at least one project exists
+if (!data.projects || data.projects.length === 0) {
+  data.projects = [{ id: uid(), name: '默认项目', kps: [], stats: { today: todayStr, count: 0, correct: 0, attempts: 0 }, coolingPool: [], lastKilled: null, _celebrated: false, activeBatch: 1, reviewMode: false, reviewIntervalDays: DEFAULT_REVIEW_DAYS }];
+  data.activeProjectId = data.projects[0].id;
+}
+
+// ──────────────────────────────────────
+// 4. QUIZ ENGINE
+// ──────────────────────────────────────
+const COOLING_SIZE = 15;
+const STREAK_TO_ADVANCE = 2;
+const STREAK_RETRY = 1;  // 从简答题降级后，低级别只需答对1次
+const BATCH_SIZE = 10;  // 每批最多10个知识点
+const RESPAWN_DAYS = 2;  // 斩杀后多少天自动复活
+const FORGOT_WEIGHT = 80;  // "我忘了"的权重惩罚（vs 答错 +50）
+const DEFAULT_REVIEW_DAYS = 2;  // 默认复习间隔（天），已掌握的知识点超期后自动回到简答
+
+// 获取当前知识点的有效连对要求：如果曾到达简答但已降级，低级别只需1次
+function getReq(kp) {
+  if (kp._peakLevel === 'short_answer' && kp.currentLevel !== 'short_answer') return STREAK_RETRY;
+  return STREAK_TO_ADVANCE;
+}
+
+function getLevelOrder(kp) {
+  const levels = [];
+  if (kp.questions.choice && kp.questions.choice.length > 0) levels.push('choice');
+  if (kp.questions.fill_blank && kp.questions.fill_blank.length > 0) levels.push('fill_blank');
+  // 简答题阶段：只有存在非「仅了解」的简答题时才需要
+  const saQuestions = kp.questions.short_answer || [];
+  if (saQuestions.some(q => !q.understandOnly)) levels.push('short_answer');
+  return levels;
+}
+
+function getNextLevel(kp) {
+  const order = getLevelOrder(kp);
+  const idx = order.indexOf(kp.currentLevel);
+  if (idx === -1 || idx === order.length - 1) return null;
+  return order[idx + 1];
+}
+
+function selectNextQuestion() {
+  const p = proj();
+  const activeBatch = p.activeBatch || 1;
+  const now = Date.now();
+
+  // Auto-respawn: unhide KPs that have passed their respawn time
+  let respawned = null;
+  p.kps.forEach(kp => {
+    if (kp.hidden && kp.killedAt && (now - kp.killedAt) > (kp.respawnDays || RESPAWN_DAYS) * 86400000) {
+      kp.hidden = false;
+      kp.killedAt = null;
+      kp._justRespawned = true;
+      respawned = kp;
+    }
+  });
+  if (respawned) saveData(data);
+
+  // Auto-review: demote mastered KPs past their review interval back to short_answer
+  const reviewDays = p.reviewIntervalDays !== undefined ? p.reviewIntervalDays : DEFAULT_REVIEW_DAYS;
+  if (reviewDays > 0) {
+    let reviewed = false;
+    p.kps.forEach(kp => {
+      if (kp.currentLevel === 'mastered' && kp.masteredAt && !kp.hidden
+        && (now - kp.masteredAt) > reviewDays * 86400000) {
+        // Only demote if it has short_answer questions; otherwise keep mastered
+        if (kp.questions.short_answer && kp.questions.short_answer.length > 0) {
+          kp.currentLevel = 'short_answer';
+          kp.masteredAt = null;
+          kp._reviewMode = true;  // marker for UI
+          reviewed = true;
+        }
+      }
+    });
+    if (reviewed) saveData(data);
+  }
+
+  // Apply study mode filter
+  let baseKPs = p.kps.filter(kp => !kp.hidden && kp.currentLevel !== 'mastered');
+
+  if (studyMode === 'wrongbook') {
+    baseKPs = baseKPs.filter(kp => kp.inWrongBook);
+    if (wrongbookSub === 'mastered') {
+      baseKPs = baseKPs.filter(kp => (kp.wrongCycles || 0) > 0);
+    } else {
+      baseKPs = baseKPs.filter(kp => !kp.wrongCycles || kp.wrongCycles === 0);
+    }
+  }
+
+  if (studyMode === 'understand') return null;
+
+  // Batch filter (skip in wrongbook/understand mode)
+  const batchFilter = (studyMode !== 'normal' || p.reviewMode) ? () => true : (kp => (kp.batch || 1) === activeBatch);
+  const allAvailable = baseKPs.filter(batchFilter);
+
+  if (allAvailable.length === 0) return null;
+  const available = allAvailable;
+
+  // Step 1: collect all unanswered candidates (prefer not in cooling pool)
+  let candidates = [];
+  for (const kp of available) {
+    let qs = kp.questions[kp.currentLevel];
+    if (!qs || qs.length === 0) { candidates.push({ kp, question: null }); continue; }
+    // 简答阶段跳过仅了解的题目
+    if (kp.currentLevel === 'short_answer') {
+      qs = qs.filter(q => !q.understandOnly);
+      if (qs.length === 0) { candidates.push({ kp, question: null }); continue; }
+    }
+    let kpHasCandidate = false;
+    for (const q of qs) {
+      if ((q.streak || 0) >= getReq(kp)) continue;
+      if (!proj().coolingPool.includes(q.id)) {
+        candidates.push({ kp, question: q });
+        kpHasCandidate = true;
+      }
+    }
+    // All questions at this level have reached required streak — auto-promote
+    if (!kpHasCandidate) { candidates.push({ kp, question: null }); }
+  }
+
+  // Step 2: relax cooling pool if all candidates were hidden
+  if (candidates.length === 0) {
+    for (const kp of available) {
+      let qs = kp.questions[kp.currentLevel];
+      if (!qs || qs.length === 0) continue;
+      if (kp.currentLevel === 'short_answer') {
+        qs = qs.filter(q => !q.understandOnly);
+        if (qs.length === 0) continue;
+      }
+      let kpHasCandidate = false;
+      for (const q of qs) {
+        if ((q.streak || 0) >= getReq(kp)) continue;
+        candidates.push({ kp, question: q });
+        kpHasCandidate = true;
+      }
+      if (!kpHasCandidate) { candidates.push({ kp, question: null }); }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  // Step 3: prioritize un-attempted questions (streak=0) to ensure all angles are covered
+  const fresh = candidates.filter(c => c.question && (c.question.streak || 0) === 0);
+  const pool = fresh.length > 0 ? fresh : candidates;
+
+  // Step 4: boost KPs with fewer completed questions at current level to prevent skipped questions
+  const poolWithBoost = pool.map(c => {
+    const levelQs = c.kp.questions[c.kp.currentLevel] || [];
+    const doneCount = levelQs.filter(q => (q.streak || 0) >= getReq(c.kp)).length;
+    const coverageRatio = levelQs.length > 0 ? doneCount / levelQs.length : 0;
+    // KPs with 0 completed questions get ~3x boost; fully done gets no boost
+    const boost = 1 + (1 - coverageRatio) * 3;
+    return { ...c, _effWeight: (c.kp.weight || 100) * boost };
+  });
+
+  // Weighted random using effective weight
+  const totalW = poolWithBoost.reduce((s, c) => s + c._effWeight, 0);
+  let r = Math.random() * totalW;
+  for (const c of poolWithBoost) {
+    r -= c._effWeight;
+    if (r <= 0) {
+      if (c.question) {
+        proj().coolingPool.push(c.question.id);
+        while (proj().coolingPool.length > COOLING_SIZE) proj().coolingPool.shift();
+      }
+      return { kp: c.kp, question: c.question };
+    }
+  }
+  const fallback = poolWithBoost[poolWithBoost.length - 1];
+  if (fallback.question) {
+    proj().coolingPool.push(fallback.question.id);
+    while (proj().coolingPool.length > COOLING_SIZE) proj().coolingPool.shift();
+  }
+  return { kp: fallback.kp, question: fallback.question };
+}
+
+function processAnswer(isCorrect, isForgot) {
+  const kp = data.currentKP;
+  const q = data.currentQuestion;
+  if (!kp || !q) return;
+
+  proj().stats.count++;
+  proj().stats.attempts++;
+  proj().lastActiveAt = Date.now();
+  if (isCorrect) {
+    proj().stats.correct++;
+    q.streak = (q.streak || 0) + 1;
+    kp.weight = Math.max(20, (kp.weight || 100) - 30);
+    const allQs = kp.questions[kp.currentLevel] || [];
+    // 简答阶段排除仅了解题目（它们不需要答对即可通过）
+    const eligibleQs = kp.currentLevel === 'short_answer' ? allQs.filter(q => !q.understandOnly) : allQs;
+    const allDone = eligibleQs.length > 0 && eligibleQs.every(q => (q.streak || 0) >= getReq(kp));
+    if (allDone) {
+      allQs.forEach(q => { q.streak = 0; });
+      const nextLvl = getNextLevel(kp);
+      if (nextLvl) {
+        kp.currentLevel = nextLvl;
+        kp._justAdvanced = true;
+        // Push all new-level questions into cooling pool to avoid immediate same-KP question
+        const nextQs = kp.questions[nextLvl] || [];
+        nextQs.forEach(nq => {
+          proj().coolingPool.push(nq.id);
+          while (proj().coolingPool.length > COOLING_SIZE) proj().coolingPool.shift();
+        });
+        toast(`知识点晋级到${levelLabel(nextLvl)}！新的考查角度即将出现`, 'success');
+      } else {
+        kp.currentLevel = 'mastered';
+        kp.masteredAt = Date.now();
+        if (kp.inWrongBook) { kp.wrongCycles = (kp.wrongCycles || 0) + 1; kp._wrongJustMastered = true; }
+        toast('🎉 知识点已掌握！', 'success');
+      }
+    }
+  } else {
+    q.streak = 0;
+    let penalty = isForgot ? FORGOT_WEIGHT : 50;
+    // 之前答对过又答错，说明记忆消退，额外加少量惩罚
+    if (kp._wasCorrectBefore) penalty += 20;
+    kp.weight = Math.min(500, (kp.weight || 100) + penalty);
+    // 简答题答错：降级回选择题，之后低级别只需连对1次
+    if (kp.currentLevel === 'short_answer') {
+      kp._peakLevel = 'short_answer';
+      kp.currentLevel = 'choice';
+      // 重置所有级别的 streak
+      ['choice','fill_blank','short_answer'].forEach(lvl => {
+        (kp.questions[lvl] || []).forEach(qq => { qq.streak = 0; });
+      });
+      toast('📄 简答题答错，回到选择题重新巩固。已掌握的题目只需答对 1 次即可通过。', 'warning');
+    }
+  }
+  kp._wasCorrectBefore = kp._wasCorrectBefore || isCorrect;
+  saveData(data);
+  refreshQuestionStats();
+}
+
+function killKP(kpId) {
+  const kp = proj().kps.find(k => k.id === kpId);
+  if (!kp || kp.hidden) return;
+  kp.hidden = true;
+  kp.killedAt = Date.now();
+  kp.respawnDays = RESPAWN_DAYS;
+  proj().lastKilled = kpId;
+  saveData(data);
+  showUndoBar();
+}
+
+function unkillKP(kpId) {
+  const kp = proj().kps.find(k => k.id === kpId);
+  if (!kp || !kp.hidden) return;
+  kp.hidden = false;
+  kp.killedAt = null;
+  saveData(data);
+  renderBank();
+  toast('已恢复知识点', 'info');
+}
+
+function undoKill() {
+  if (!proj().lastKilled) return false;
+  const kp = proj().kps.find(k => k.id === proj().lastKilled);
+  if (!kp || !kp.hidden) return false;
+  if (Date.now() - kp.killedAt > 15000) { toast('撤销时间已过（15秒）', 'error'); return false; }
+  kp.hidden = false;
+  kp.killedAt = null;
+  proj().lastKilled = null;
+  saveData(data);
+  hideUndoBar();
+  renderBank();
+  toast('已撤销斩杀', 'info');
+  return true;
+}
+
+function levelLabel(lvl) {
+  const m = { choice: '选择题', fill_blank: '填空题', short_answer: '简答题', mastered: '已掌握' };
+  return m[lvl] || lvl;
+}
+
+function questionTypeLabel(type) {
+  const m = { choice: '选择题', fill_blank: '填空题', short_answer: '简答题' };
+  return m[type] || type;
+}
+
+function badgeClass(type) {
+  const m = { choice: 'badge-choice', fill_blank: 'badge-fill', short_answer: 'badge-short' };
+  return m[type] || '';
+}
+
+// 熟练度标签：将内部权重转为用户可读的标签
+function weightLabel(kp) {
+  const w = kp.weight || 100;
+  if (w <= 80)  return { text: '熟练', cls: 'prof-mastered', emoji: '🟢' };
+  if (w <= 150) return { text: '正常', cls: 'prof-normal',  emoji: '⚪' };
+  if (w <= 250) return { text: '薄弱', cls: 'prof-weak',   emoji: '🟠' };
+  return                 { text: '高危', cls: 'prof-danger', emoji: '🔴' };
+}
+function weightSpan(kp, showLabel) {
+  const w = weightLabel(kp);
+  const label = showLabel ? ` 熟练度：${w.text}` : '';
+  return `<span class="${w.cls}">${w.emoji}${label}</span>`;
+}
+
+// CSS class for proficiency labels
+const PROF_CSS = `
+.prof-mastered { color: #065f46; background: #d1fae5; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 600; }
+.prof-normal  { color: #6b7280; background: #f3f4f6; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 600; }
+.prof-weak    { color: #92400e; background: #fef3c7; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 600; }
+.prof-danger  { color: #991b1b; background: #fee2e2; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 600; }
+`;
+// Inject proficiency CSS
+(function() { const s = document.createElement('style'); s.textContent = PROF_CSS; document.head.appendChild(s); })();
+
+// ──────────────────────────────────────
+// 5. AI GENERATOR (DeepSeek API)
+// ──────────────────────────────────────
+const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。你的任务是将用户提供的知识点文本拆解并生成多层次的记忆题目。
+
+## 角色分工
+
+你的工作分为两个维度，自由度截然不同：
+
+| 维度 | 你的角色 | 自由度 |
+|------|---------|:--:|
+| 📐 结构判断 — 怎么拆知识点、出什么题型、出几道 | 聪明的编辑 | 高。你的阅读理解能力应该用来判断文档的组织方式。 |
+| 📋 内容生成 — 答案是什么、选项写什么、解析说什么 | 忠实的抄写员 | 零。所有内容必须来自原文，一字不改。 |
+
+---
+
+## 📐 阶段一：结构自适应
+
+用户上传的文档格式千变万化——有的有编号，有的纯叙述，有的含代码，有的混合图表。你需要先理解文档，再决定怎么拆。
+
+### 知识点边界识别
+
+根据文档的实际形态选择切分策略：
+
+**有标题/编号 →** 以标题或编号项为知识点边界。如"考点1：XXX"就是一个知识点。
+
+**无编号但分段落 →** 以「概念转换」为边界。新术语出现、话题明显切换、从一个概念进入另一个概念时，切分新知识点。
+
+**连续叙述体（无任何结构标记）→** 按「概念引入 → 定义 → 展开 → 举例」的语义弧切分。一篇科普文可能第一段讲背景、第二段引入核心概念、第三段展开特征——各为一个知识点。
+
+**混合代码/公式 →** 代码块与其紧邻的文字说明视为一个知识点。不要为代码单独创建一个知识点——代码是概念的实现形式，不是独立的知识单元。
+
+### 内容类型判断
+
+不机械数字数。读内容，判断它本质上是什么：
+
+| 类型 | 识别信号 | 出题策略 |
+|------|---------|---------|
+| 🔴 核心定义 | 原文对术语下了明确界定（"XX是指……""XX的定义是……""所谓XX就是……"） | 2-3选择 + ≥1填空 + ≥1简答。无论多短，简答不能少——定义的完整复述是记忆的核心。 |
+| 🟡 特征/要素/分类 | 列举事物的组成部分、特点或类别（"XX的特点有……""包括以下几方面……""分为以下几类……"） | 2-3选择 + ≥1填空（每个可独立考查的要素可出一题）。要素≥3个时加1道简答。 |
+| 🟢 机制/过程/步骤 | 描述因果或时序关系（"首先……然后……""XX导致XX""步骤如下……"） | 2-3选择 + 填空挖关键环节术语。不强制简答。 |
+| 🔵 代码/公式 | 包含程序代码或数学公式 | 概念选择题（考查"这段代码做了什么""这个公式用于什么"）。不出语法填空——不要挖掉代码里的关键词。简答可以考"这段代码实现了什么功能"。 |
+| ⚪ 背景/补充 | 辅助理解的案例、数据、延伸说明。不是独立的记忆单元。 | 1-2道选择即可。不出填空和简答。 |
+
+**判断原则：**
+- 先判断内容属于哪种类型，再决定出题策略。字数只在类型内部微调数量。
+- 一个知识点可能混合多种类型 → 取最高优先级的类型（🔴>🟡>🟢>🔵>⚪）
+
+### 多概念知识点处理
+
+如果一个标题/段落下包含多个可独立考查的子概念（如"考点4：ndim、shape、size、dtype、T"包含5个独立属性），为知识点内的每个子概念各自出一道选择题，确保覆盖完整。不要因为它们在同一个标题下就压缩成1-2道题。
+
+### 出题量
+
+- 每个知识点1-5题，由实际概念密度决定
+- 一个知识点只含一个简单事实 → 1道选择即可
+- 一个知识点包含多个可考查的子概念 → 多出几道选择
+- 不强制凑数，不为了"看起来多"而灌水
+
+### 知识点顺序
+
+**必须严格按照用户原文的段落顺序依次输出知识点**，不能跳跃、不能重新排序。相邻内容进入同一批次（每批约10个知识点），系统会按输出顺序分批。
+
+---
+
+## 📋 阶段二：内容红线
+
+以下规则没有例外。违反即不合格。
+
+### 答案的确定性（最高优先级）
+
+- **所有答案必须能直接从用户原文中找到。禁止添加原文没有的信息。**
+- 选择题正确答案 = 原文某句话的直接转述，不改动措辞
+- 填空题答案 = 原文中的原词/原短语，一字不改。多个等价表述用中文逗号分隔
+- 简答题答案 = 原文相关段落的忠实复述。不添加推论、举例、评价、应用
+- 简答题的问法必须是"根据原文，请完整复述……"或"原文中……是如何描述的"，而非"你怎么理解……"
+
+### 干扰项与选项
+
+- 干扰项必须来自同一文档其他知识点的真实概念——选错的同时也认识了干扰项的概念
+- 禁止 AI 自行编造"听起来像"的假概念
+- 四个选项必须互斥，不能出现两个选项描述同一概念或同一数值范围
+- 正确选项不做陷阱式伪装，干扰项不做恶意混淆
+- **禁止使用ABCD字母指代选项**（选项会被随机排序，字母会错位）。必须用选项内容本身指代，如"赫特纳提出的区域地理学派……"而非"选项B……"
+
+### 出题禁区（绝对禁止）
+
+- 禁止生成"应用/分析/评价/举例说明"类题目
+- 禁止生成需要用户发表个人观点或联系实际的题目
+- 禁止生成"用XX理论分析YY现象""结合材料谈谈……"类题目
+- 所有题目只考查"原文写了什么"，不考查"你怎么理解"或"你会怎么用"
+
+### 加粗术语（格式提示）
+
+原文中被 \`**\` 包裹的词语是原文作者加粗强调的核心概念。请在出题时：
+- 选择题的正确选项和干扰项应优先围绕这些核心概念设计
+- 填空题的 \`____\` 处应优先选择这些术语
+- 简答题的关键词列表应包含这些术语
+
+---
+
+## 输出格式
+
+严格输出以下JSON（不要包含markdown代码块标记）：
+
+{
+  "knowledge_points": [
+    {
+      "id": "kp_001",
+      "content": "知识点原文（务必原样保留，一字不改）",
+      "tags": ["考查角度标签"],
+      "questions": {
+        "choice": [
+          {
+            "text": "选择题题目",
+            "options": ["A. 选项A内容", "B. 选项B内容", "C. 选项C内容", "D. 选项D内容"],
+            "answer": "正确选项的完整文本（不含字母前缀）。例如正确选项是\"A. 科林斯柱式\"，则此处填\"科林斯柱式\"——程序通过文本内容比对来判定答案，不依赖字母，请勿只填单个字母",
+            "explanation": "（正确答案）……（引用原文依据）；其他选项：……（每个干扰项都要有知识拓展价值，说明它是什么领域的真实概念。禁止使用ABCD字母指代——用内容指代）"
+          }
+        ],
+        "fill_blank": [
+          {
+            "text": "包含____的填空题目。多空时按顺序使用多个____",
+            "answer": "单空：原文原词/原短语；多空：完整参考答案",
+            "blanks": ["空1答案", "空2答案"],
+            "explanation": "帮助记忆的简短说明，只引用原文"
+          }
+        ],
+        "short_answer": [
+          {
+            "text": "根据原文，请完整复述……（问题指向原文的具体段落或表述）",
+            "answer": "原文相关内容的忠实复述",
+            "keywords": ["关键采分点1", "关键采分点2"]
+          }
+        ]
+      }
+    }
+  ]
+}`;
+
+async function callDeepSeekAPI(userText, onChunk) {
+  if (!settings.apiKey) throw new Error('请先在设置中填写 DeepSeek API Key');
+  const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${settings.apiKey}` },
+    body: JSON.stringify({
+      model: settings.model || 'deepseek-chat',
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: `请将以下知识点文本处理为题目：\n\n${userText}` }
+      ],
+      temperature: 0.7,
+      max_tokens: 8192,
+      response_format: { type: 'json_object' },
+      stream: true
+    })
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API请求失败 (${resp.status})`);
+  }
+
+  // Read SSE stream
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let fullContent = '';
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    // Keep the last incomplete line in buffer
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith('data: ')) continue;
+      const dataStr = trimmed.slice(6);
+      if (dataStr === '[DONE]') continue;
+      try {
+        const json = JSON.parse(dataStr);
+        const delta = json.choices?.[0]?.delta?.content || '';
+        fullContent += delta;
+        if (onChunk) onChunk(fullContent);
+      } catch(e) { /* skip incomplete chunks */ }
+    }
+  }
+
+  // Strip markdown code fences if present, then safe-parse
+  let content = fullContent.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/\s*```$/, '').trim();
+  return safeParseJSON(content, fullContent);
+}
+
+// ──────────────────────────────────────
+// JSON repair — handles common LLM output issues
+// ──────────────────────────────────────
+function safeParseJSON(text, rawForDebug) {
+  let firstErr = null;
+
+  // Strategy 1: direct parse (fast path)
+  try { return JSON.parse(text); } catch (e) { firstErr = e; }
+
+  // Strategy 2: aggressive markdown fence removal
+  let cleaned = text
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+  try { return JSON.parse(cleaned); } catch (e) {}
+
+  // Strategy 3: fix trailing commas (common LLM mistake)
+  cleaned = cleaned.replace(/,(\s*[}\]])/g, '$1');
+  try { return JSON.parse(cleaned); } catch (e) {}
+
+  // Strategy 4: extract outermost JSON object/array boundaries
+  const firstBrace = cleaned.indexOf('{');
+  const firstBracket = cleaned.indexOf('[');
+  let start = -1, end = -1;
+  if (firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)) {
+    start = firstBrace;
+    end = cleaned.lastIndexOf('}');
+  } else if (firstBracket !== -1) {
+    start = firstBracket;
+    end = cleaned.lastIndexOf(']');
+  }
+  if (start !== -1 && end > start) {
+    try { return JSON.parse(cleaned.slice(start, end + 1)); } catch (e) {}
+  }
+
+  // Strategy 5: repair unescaped characters inside JSON strings.
+  // Common when LLM copies source text verbatim into JSON values —
+  // the source may contain raw ", \, or control characters.
+  const repaired = _repairStringEscaping(cleaned);
+  try { return JSON.parse(repaired); } catch (e) {}
+
+  // Strategy 6: last resort — combine strategies 3+5
+  const r2 = repaired.replace(/,(\s*[}\]])/g, '$1');
+  try { return JSON.parse(r2); } catch (e) {}
+
+  // All strategies failed — throw with debug context
+  const errMsg = firstErr ? firstErr.message : '';
+  const errPos = parseInt((errMsg.match(/position (\d+)/) || [])[1]) || 0;
+  const ctxStart = Math.max(0, errPos - 80);
+  const ctxEnd = Math.min(text.length, errPos + 80);
+  const context = text.slice(ctxStart, ctxEnd);
+  const pointer = ' '.repeat(Math.min(80, errPos - ctxStart)) + '^^^';
+  throw new Error(
+    `AI 返回了格式不合法的 JSON，解析失败。\n` +
+    `错误位置 ${errPos} 附近的内容：\n` +
+    `${context}\n${pointer}\n` +
+    `请重试，或尝试将知识点文本分批更小后重新生成。`
+  );
+}
+
+// Heuristic repair: find JSON string values and escape internal " characters.
+// Uses dual context (look-behind + look-ahead) to distinguish structural quotes
+// from unescaped content quotes that the LLM copied verbatim from source text.
+function _repairStringEscaping(text) {
+  let out = '';
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escape) {
+      out += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === '\\') {
+      out += ch;
+      escape = true;
+      continue;
+    }
+    if (ch === '"') {
+      if (inString) {
+        // We're inside a string. A " is a closing quote ONLY if followed by
+        // whitespace then a JSON structural character (, } ]) or colon (key-value separator).
+        const rest = text.slice(i + 1);
+        if (/^\s*[,}\]:]/.test(rest)) {
+          out += ch;
+          inString = false;
+        } else {
+          out += '\\"'; // unescaped quote inside string value
+        }
+      } else {
+        // Not in a string. A " is an opening quote ONLY if preceded by
+        // a JSON structural character (: { [ ,) with optional whitespace.
+        const before = out; // use output so far (already processed)
+        if (/[{\[:,]\s*$/.test(before)) {
+          out += ch;
+          inString = true;
+        } else {
+          out += '\\"'; // stray quote — escape it
+        }
+      }
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+// Assign batch numbers to newly imported KPs
+function assignBatches(newKPs) {
+  const existing = proj().kps.length;
+  newKPs.forEach((kp, i) => {
+    kp.batch = Math.floor((existing + i) / BATCH_SIZE) + 1;
+  });
+}
+
+function parseAIResult(aiResult) {
+  const newKPs = [];
+  for (const raw of (aiResult.knowledge_points || [])) {
+    const kp = {
+      id: uid(),
+      content: raw.content || '',
+      tags: raw.tags || [],
+      questions: {
+        choice: (raw.questions?.choice || []).map(q => ({ id: uid(), type: 'choice', text: q.text, options: q.options, answer: q.answer, explanation: q.explanation || '', streak: 0, understandOnly: false })),
+        fill_blank: (raw.questions?.fill_blank || []).map(q => ({ id: uid(), type: 'fill_blank', text: q.text, answer: q.answer, explanation: q.explanation || '', blanks: q.blanks || null, streak: 0, understandOnly: false })),
+        short_answer: (raw.questions?.short_answer || []).map(q => ({ id: uid(), type: 'short_answer', text: q.text, answer: q.answer, keywords: q.keywords || [], streak: 0, understandOnly: false }))
+      },
+      currentLevel: 'choice',
+      _peakLevel: null,
+      streak: 0,
+      weight: 100,
+      hidden: false,
+      killedAt: null,
+      _wasCorrectBefore: false,
+      inWrongBook: false,
+      wrongCycles: 0,
+      masteredAt: null
+    };
+    // Set initial level to first available
+    const order = getLevelOrder(kp);
+    if (order.length === 0) continue; // skip KPs with no questions
+    kp.currentLevel = order[0];
+    newKPs.push(kp);
+  }
+  return newKPs;
+}
+
+// ──────────────────────────────────────
+// 6. MANUAL PARSER
+// ──────────────────────────────────────
+function parseManualText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+  const items = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Check for choice question
+    if (!line.match(/^[A-Da-d][\.\、\)]\s/) && !line.match(/^答案\s*[:：]/i)) {
+      const qLine = line;
+      const options = [];
+      i++;
+      while (i < lines.length && lines[i].match(/^[A-Da-d][\.\、\)]\s/)) {
+        options.push(lines[i]);
+        i++;
+      }
+      let answer = '';
+      if (i < lines.length && lines[i].match(/^答案\s*[:：]/i)) {
+        answer = lines[i].replace(/^答案\s*[:：]\s*/i, '').trim();
+        i++;
+      }
+      if (options.length >= 2) {
+        items.push({
+          type: 'choice',
+          text: qLine,
+          options: options,
+          answer: answer || (options[0] ? options[0].charAt(0) : 'A'),
+          explanation: ''
+        });
+      } else {
+        // Try separator parse
+        const sep = line.includes('|') ? '|' : line.includes('=') ? '=' : line.includes('：') ? '：' : line.includes(':') ? ':' : null;
+        if (sep) {
+          const parts = line.split(sep);
+          const q = parts[0].trim();
+          const a = parts.slice(1).join(sep).trim();
+          const type = (q.includes('____') || q.includes('（）') || q.includes('()')) ? 'fill_blank' : 'short_answer';
+          items.push({ type, text: q, answer: a, options: [], explanation: '' });
+        } else {
+          items.push({ type: 'short_answer', text: line, answer: '', options: [], explanation: '' });
+        }
+      }
+    } else {
+      i++;
+    }
+  }
+
+  // Group into a single KP
+  if (items.length === 0) return [];
+  const questions = { choice: [], fill_blank: [], short_answer: [] };
+  for (const item of items) {
+    const q = { id: uid(), type: item.type, text: item.text, options: item.options, answer: item.answer, explanation: item.explanation, keywords: [], streak: 0, understandOnly: false };
+    questions[item.type].push(q);
+  }
+  return [{
+    id: uid(),
+    content: '手动导入',
+    tags: ['手动导入'],
+    questions: questions,
+    currentLevel: 'choice',
+    _peakLevel: null,
+    streak: 0,
+    weight: 100,
+    hidden: false,
+    killedAt: null,
+    respawnDays: RESPAWN_DAYS,
+    _wasCorrectBefore: false,
+    inWrongBook: false,
+    wrongCycles: 0,
+    masteredAt: null
+  }];
+}
+
+// ──────────────────────────────────────
+// 7. UI STATE
+// ──────────────────────────────────────
+data.currentKP = null;
+data.currentQuestion = null;
+
+function getMasteredCount() {
+  const p = proj();
+  return p.kps.filter(kp => !kp.hidden && kp.currentLevel === 'mastered').length;
+}
+
+function getTotalActive() {
+  return proj().kps.filter(kp => !kp.hidden).length;
+}
+
+function updateTopBar() {
+  const p = proj();
+  const activeBatch = p.activeBatch || 1;
+  // Current batch progress (primary bar)
+  const batchKPs = p.kps.filter(k => !k.hidden && (k.batch || 1) === activeBatch);
+  const batchMastered = batchKPs.filter(k => k.currentLevel === 'mastered').length;
+  const batchTotal = batchKPs.length;
+  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  const batchLabel = maxBatch > 1 ? `第${activeBatch}/${maxBatch}批` : '';
+  document.getElementById('progressText').textContent = batchTotal > 0 ? `${batchLabel} ${batchMastered}/${batchTotal}` : '0/0';
+  document.getElementById('progressFill').style.width = batchTotal > 0 ? `${(batchMastered / batchTotal) * 100}%` : '0%';
+  // Overall progress as secondary text
+  const totalMastered = getMasteredCount();
+  const totalActive = getTotalActive();
+  const la = document.getElementById('lastActive');
+  if (la) {
+    la.style.display = '';
+    la.textContent = `总进度 ${totalMastered}/${totalActive}${p.lastActiveAt ? ' · 上次 ' + (new Date(p.lastActiveAt).getMonth()+1) + '月' + new Date(p.lastActiveAt).getDate() + '日' : ''}`;
+  }
+  document.getElementById('todayCount').textContent = proj().stats.count;
+  const acc = proj().stats.attempts > 0 ? Math.round((proj().stats.correct / proj().stats.attempts) * 100) : 0;
+  document.getElementById('accuracyVal').textContent = acc + '%';
+  updateProjectSelect();
+}
+
+// ──────────────────────────────────────
+// 8. STUDY VIEW RENDERING
+// ──────────────────────────────────────
+
+function renderEmptyState() {
+  const hasProjects = (data.projects || []).length > 0;
+  const hasKey = !!(settings.apiKey && settings.apiKey.trim());
+  const guide = document.getElementById('emptySetupGuide');
+  const icon = document.getElementById('emptyIcon');
+  const title = document.getElementById('emptyTitle');
+  const desc = document.getElementById('emptyDesc');
+  if (!guide) return;
+
+  if (!hasKey || !hasProjects) {
+    let steps = [];
+    if (!hasKey) steps.push('<b>设置 API Key</b>：在「设置」页填入 DeepSeek API Key<br><span style="font-size:.75rem;opacity:.7;">前往 platform.deepseek.com 注册获取</span>');
+    if (!hasProjects) steps.push('<b>创建项目</b>：在「题库」页点击「新建项目」，输入名称如"高考地理"');
+    steps.push('<b>导入知识点</b>：上传文档或粘贴文本，点击「AI 生成题目」');
+    guide.innerHTML = steps.map((s, i) => '<div style="margin-bottom:6px;">' + (i + 1) + '、' + s + '</div>').join('');
+    guide.style.display = '';
+    if (icon) icon.textContent = '🚀';
+    if (title) title.textContent = '欢迎使用 AI 刷题助手';
+    if (desc) desc.textContent = '只需三步，AI 帮你生成定制化记忆题目';
+  } else {
+    guide.style.display = 'none';
+    if (icon) icon.textContent = '📖';
+    if (title) title.textContent = '还没有题目';
+    if (desc) desc.textContent = '上传知识点文档或粘贴文本，让 AI 帮你生成题目';
+  }
+}
+
+function renderStudy() {
+  renderEmptyState();
+  updateTopBar();
+  try { updateBatchSelect(); } catch(e) { console.warn('updateBatchSelect:', e); }
+
+  const mastered = getMasteredCount();
+  const total = getTotalActive();
+  const empty = document.getElementById('emptyState');
+  const card = document.getElementById('questionCard');
+  const done = document.getElementById('doneState');
+
+  if (total === 0) {
+    empty.style.display = ''; card.style.display = 'none'; done.style.display = 'none';
+    document.getElementById('batchSummary').style.display = 'none';
+    document.getElementById('modeTabs').style.display = '';
+    return;
+  }
+
+  // Check batch completion first — even for the last batch, show summary
+  const p = proj();
+  const activeBatch = p.activeBatch || 1;
+  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  if (studyMode === 'normal' && !p.reviewMode && activeBatch <= maxBatch) {
+    const batchKPs = p.kps.filter(kp => !kp.hidden && (kp.batch || 1) === activeBatch && kp.currentLevel !== 'mastered');
+    if (batchKPs.length === 0) {
+      buildBatchSummary(activeBatch);
+      return;
+    }
+  }
+
+  // Only show "all mastered" if no batch summary was triggered
+  if (mastered >= total && total > 0) {
+    empty.style.display = 'none'; card.style.display = 'none'; done.style.display = '';
+    document.getElementById('batchSummary').style.display = 'none';
+    if (!proj()._celebrated) { showCelebration(); proj()._celebrated = true; }
+    return;
+  }
+
+  proj()._celebrated = false;
+  empty.style.display = 'none'; done.style.display = 'none';
+  card.style.display = '';
+
+  const selected = selectNextQuestion();
+  if (!selected) {
+    // Safety net: if there are still unmastered KPs in the current batch,
+    // they may be stuck at a level where all questions have sufficient streak.
+    // Directly promote one to unblock the batch.
+    const p2 = proj();
+    const ab2 = p2.activeBatch || 1;
+    const mb2 = Math.max(...p2.kps.map(k => k.batch || 1), 1);
+    if (studyMode === 'normal' && !p2.reviewMode && ab2 <= mb2) {
+      const stuck = p2.kps.find(kp => !kp.hidden && (kp.batch || 1) === ab2 && kp.currentLevel !== 'mastered');
+      if (stuck) {
+        const next = getNextLevel(stuck);
+        if (next) { stuck.currentLevel = next; stuck._justAdvanced = true; }
+        else { stuck.currentLevel = 'mastered'; stuck.masteredAt = Date.now(); }
+        saveData(data);
+        renderStudy();
+        return;
+      }
+    }
+    // All done or all in cooling pool
+    card.style.display = 'none'; done.style.display = '';
+    return;
+  }
+
+  data.currentKP = selected.kp;
+  data.currentQuestion = selected.question;
+  const q = selected.question;
+  const kp = selected.kp;
+
+  // Reset UI
+  document.getElementById('optionsList').innerHTML = '';
+  document.getElementById('optionsList').style.display = 'none';
+  document.getElementById('textInputWrap').style.display = 'none';
+  document.getElementById('multiBlankWrap').style.display = 'none';
+  document.getElementById('textareaInputWrap').style.display = 'none';
+  document.getElementById('submitBtn').style.display = 'none';
+  document.getElementById('forgotBtn').style.display = 'none';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('feedback').innerHTML = '';
+  document.getElementById('selfAssess').className = 'self-assess';
+  document.getElementById('postActions').style.display = 'none';
+  document.getElementById('qText').textContent = '';
+  document.getElementById('qBadge').textContent = '';
+  document.getElementById('qBadge').className = 'question-type-badge';
+  document.getElementById('qLevel').textContent = '';
+  document.getElementById('qTags').innerHTML = '';
+
+  if (!q) {
+    // KP has no questions at current level — auto-promote
+    const next = getNextLevel(kp);
+    if (next) { kp.currentLevel = next; saveData(data); renderStudy(); return; }
+    kp.currentLevel = 'mastered'; saveData(data); renderStudy(); return;
+  }
+
+  // Render question
+  const typeLabel = questionTypeLabel(q.type) + (q.understandOnly ? ' (了解)' : '');
+  document.getElementById('qBadge').textContent = typeLabel;
+  document.getElementById('qBadge').className = 'question-type-badge ' + badgeClass(q.type);
+  if (q.understandOnly) document.getElementById('qBadge').classList.add('qp-badge-understand');
+  const req = getReq(kp); const qStreak = q.streak || 0; const levelQs = kp.questions[kp.currentLevel] || []; const eligibleLvlQs = kp.currentLevel === 'short_answer' ? levelQs.filter(q => !q.understandOnly) : levelQs; const levelQCount = eligibleLvlQs.length; const doneCount = eligibleLvlQs.filter(q => (q.streak || 0) >= req).length; document.getElementById('qLevel').textContent = `本题连对 ${qStreak}/${req} · 本题型进度 ${doneCount}/${levelQCount}`;
+  renderKPTypeProgress(kp);
+  document.getElementById('qTags').innerHTML = kp.tags.map(t => `<span class="question-tag">${escapeHtml(t)}</span>`).join('');
+
+  // Update button states
+  updateKPButtons();
+
+  // 如果知识点刚晋级到新题型，显示过渡提示
+  if (kp._justAdvanced) {
+    kp._justAdvanced = false;
+    saveData(data);
+    const lvlName = levelLabel(kp.currentLevel);
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback show';
+    fb.style.background = '#eef2ff'; fb.style.color = '#4338ca'; fb.style.border = '1px solid #c7d2fe';
+    fb.innerHTML = `⬆️ 已晋级到<strong>${lvlName}</strong>阶段，将从新的角度考查本知识点`;
+  }
+
+  // 如果知识点是复活回来的
+  if (kp._justRespawned) {
+    kp._justRespawned = false;
+    saveData(data);
+    const days = Math.round((Date.now() - kp.killedAt) / 86400000) || 1;
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback show';
+    fb.style.background = '#fef3c7'; fb.style.color = '#92400e'; fb.style.border = '1px solid #fcd34d';
+    fb.innerHTML = `🔄 你曾在 <strong>${days}</strong> 天前斩杀过这个知识点，再来巩固一次`;
+  }
+
+  // 如果知识点是定期复习回来的
+  if (kp._reviewMode) {
+    kp._reviewMode = false;
+    saveData(data);
+    const fb = document.getElementById('feedback');
+    fb.className = 'feedback show';
+    fb.style.background = '#e0f2fe'; fb.style.color = '#0369a1'; fb.style.border = '1px solid #bae6fd';
+    fb.innerHTML = `🔄 定期复习提醒：该知识点已超过复习间隔，来做一道简答题巩固吧`;
+  }
+
+  if (q.type === 'choice') {
+    document.getElementById('qText').textContent = q.text;
+    const optList = document.getElementById('optionsList');
+    optList.style.display = '';
+    // Strip letter prefixes and shuffle to avoid position-based false memory
+    const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
+    // 主策略：内容匹配。AI 的 answer 字段可直接填选项文本（如"科林斯柱式"），
+    // 程序通过文本比对定位正确选项，彻底消除字母协调出错的问题。
+    const answerContent = q.answer.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim();
+    let correctIdx = stripped.findIndex(content => content === answerContent);
+    // 兜底：字母匹配（兼容旧数据，answer 仅为单个字母如 "C"）
+    if (correctIdx === -1) {
+      const correctLetter = q.answer.trim().charAt(0).toUpperCase();
+      correctIdx = q.options.findIndex(opt => opt.trim().charAt(0).toUpperCase() === correctLetter);
+    }
+    const correctContent = correctIdx >= 0 ? stripped[correctIdx] : null;
+    const indices = [0, 1, 2, 3];
+    shuffle(indices);
+    const letters = ['A', 'B', 'C', 'D'];
+    const origLetters = ['A', 'B', 'C', 'D'];
+    const letterMap = {}; // 原始字母 → 混排后字母，用于解析中的字母引用转换
+    const shuffledToContent = {}; // 混排后字母 → 选项原文（用于纠正答案键时回写）
+    let shuffledAnswer = 'A';
+    indices.forEach((origIdx, newPos) => {
+      letterMap[origLetters[origIdx]] = letters[newPos];
+      shuffledToContent[letters[newPos]] = stripped[origIdx];
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      const letter = letters[newPos];
+      btn.innerHTML = `<span class="opt-letter">${letter}</span><span>${escapeHtml(stripped[origIdx])}</span>`;
+      btn.onclick = () => submitChoice(letter, q);
+      optList.appendChild(btn);
+      if (stripped[origIdx] === correctContent) shuffledAnswer = letter;
+    });
+    q._shuffledToContent = shuffledToContent;
+    q._shuffledAnswer = shuffledAnswer;
+    q._correctContent = correctContent;
+    q._letterMap = letterMap;
+  } else if (q.type === 'fill_blank') {
+    const blanks = q.blanks || [];
+    if (blanks.length > 1) {
+      // Multi-blank: render separate input for each blank
+      document.getElementById('qText').textContent = q.text;
+      const container = document.getElementById('multiBlankInputs');
+      container.innerHTML = blanks.map((b, i) => `
+        <div class="multi-blank-row">
+          <span class="blank-label">空${i + 1}</span>
+          <input type="text" class="multi-blank-input" data-index="${i}" placeholder="输入第${i + 1}个空的答案..." autocomplete="off">
+        </div>
+      `).join('');
+      document.getElementById('multiBlankWrap').style.display = '';
+      document.getElementById('submitBtn').style.display = '';
+      document.getElementById('forgotBtn').style.display = '';
+      // Focus first input
+      const firstInput = container.querySelector('input');
+      if (firstInput) firstInput.focus();
+      // Enter submits
+      container.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); submitAnswer(); }
+        });
+      });
+    } else {
+      // Single blank: existing behavior
+      document.getElementById('qText').textContent = q.text;
+      document.getElementById('textInputWrap').style.display = '';
+      document.getElementById('textInput').value = '';
+      document.getElementById('submitBtn').style.display = '';
+      document.getElementById('forgotBtn').style.display = '';
+      document.getElementById('textInput').focus();
+    }
+  } else if (q.type === 'short_answer') {
+    document.getElementById('qText').textContent = q.text;
+    document.getElementById('textareaInputWrap').style.display = '';
+    document.getElementById('textareaInput').value = '';
+    document.getElementById('submitBtn').style.display = '';
+    document.getElementById('forgotBtn').style.display = '';
+  }
+}
+
+function submitChoice(letter, q) {
+  const correctAnswer = (q._shuffledAnswer || q.answer.trim().charAt(0)).toUpperCase();
+  const isCorrect = letter.toUpperCase() === correctAnswer;
+  // 保存判错前的权重及用户选的字母，以便反馈纠正时回滚+修正答案键
+  if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userChoice = letter; }
+
+  // Disable all options and highlight
+  const allBtns = document.querySelectorAll('.option-btn');
+  allBtns.forEach(btn => {
+    btn.disabled = true;
+    const btnLetter = btn.querySelector('.opt-letter').textContent;
+    if (btnLetter === correctAnswer) btn.classList.add('correct');
+    if (btnLetter === letter.toUpperCase() && !isCorrect) btn.classList.add('wrong');
+  });
+
+  showFeedback(isCorrect, translateChoiceExplanation(q.explanation, q._letterMap), q._correctContent || q.answer);
+  processAnswer(isCorrect);
+  document.getElementById('postActions').style.display = '';
+  document.getElementById('nextBtn').focus();
+  updateTopBar();
+}
+
+function submitAnswer(isForgot) {
+  const q = data.currentQuestion;
+  if (!q) return;
+  document.getElementById('submitBtn').style.display = 'none';
+  document.getElementById('forgotBtn').style.display = 'none';
+
+  if (q.type === 'fill_blank') {
+    const blanks = q.blanks || [];
+    if (isForgot) {
+      const answerText = blanks.length > 1 ? blanks.join('、') : q.answer;
+      showFeedback(false, q.explanation, answerText);
+      processAnswer(false, true);
+    } else if (blanks.length > 1) {
+      // Multi-blank: check each answer against corresponding blank
+      const inputs = document.querySelectorAll('.multi-blank-input');
+      const userAnswers = Array.from(inputs).map(inp => inp.value.trim());
+      const results = blanks.map((correct, i) => checkFillAnswer(userAnswers[i] || '', correct));
+      const allCorrect = results.every(r => r);
+      if (!allCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userBlanks = userAnswers; }
+      const answerText = blanks.map((b, i) => `空${i+1}: ${b} ${results[i] ? '✅' : `❌(你的答案: ${userAnswers[i] || '未作答'})`}`).join('；');
+      showFeedback(allCorrect, q.explanation, answerText);
+      processAnswer(allCorrect);
+      if (!allCorrect) {
+        const fb = document.getElementById('feedback');
+        fb.innerHTML += `<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,.08);font-size:.78rem;color:var(--text-muted);">认为机器判错了？<span style="color:var(--primary);cursor:pointer;" onclick="appealFillBlank()">我认为答对了</span></div>`;
+      }
+      document.getElementById('multiBlankWrap').style.display = 'none';
+    } else {
+      const userAns = document.getElementById('textInput').value.trim();
+      const isCorrect = checkFillAnswer(userAns, q.answer);
+      if (!isCorrect) { q._preWrongWeight = (data.currentKP || {}).weight; q._userFillAnswer = userAns; }
+      showFeedback(isCorrect, q.explanation, q.answer);
+      processAnswer(isCorrect);
+      // Add self-assess appeal for wrong fill_blank answers
+      if (!isCorrect) {
+        const fb = document.getElementById('feedback');
+        fb.innerHTML += `<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(0,0,0,.08);font-size:.78rem;color:var(--text-muted);">认为机器判错了？<span style="color:var(--primary);cursor:pointer;" onclick="appealFillBlank()">我认为答对了</span></div>`;
+      }
+    }
+    document.getElementById('postActions').style.display = '';
+    document.getElementById('nextBtn').focus();
+  } else if (q.type === 'short_answer') {
+    const userAns = document.getElementById('textareaInput').value.trim();
+    document.getElementById('textareaInputWrap').style.display = 'none';
+    document.getElementById('userAnswerDisplay').textContent = userAns || '(未作答)';
+    document.getElementById('modelAnswerDisplay').textContent = q.answer;
+    document.getElementById('selfAssess').className = 'self-assess show';
+    if (isForgot) { selfAssess(false, true); }
+    else { q._pendingSelfAssess = true; } // 标记：离开时若未自评则默认按答错处理
+  }
+  updateTopBar();
+}
+
+function appealFillBlank() {
+  // 用户申诉填空判错：撤销惩罚、修正答案键、记为答对。
+  const q = data.currentQuestion;
+  const kp = data.currentKP;
+  if (!q || !kp) return;
+  // Undo stats double-count from processAnswer(false)
+  proj().stats.count--;
+  proj().stats.attempts--;
+  // Restore weight to before the wrong-answer penalty
+  if (q._preWrongWeight !== undefined) {
+    kp.weight = q._preWrongWeight;
+    delete q._preWrongWeight;
+  }
+  // 真正修正答案键：将用户填的内容追加为可接受答案
+  if (q._userBlanks) {
+    // 多空题：逐空追加用户答案
+    const blanks = q.blanks || [];
+    q._userBlanks.forEach((ans, i) => {
+      if (ans && blanks[i] && !checkFillAnswer(ans, blanks[i])) {
+        blanks[i] = blanks[i] + '，' + ans;
+      }
+    });
+    delete q._userBlanks;
+  } else if (q._userFillAnswer) {
+    // 单空题：追加用户答案为可接受答案
+    if (!checkFillAnswer(q._userFillAnswer, q.answer)) {
+      q.answer = q.answer + '，' + q._userFillAnswer;
+    }
+    delete q._userFillAnswer;
+  }
+  // Pre-set streak so processAnswer(true) brings it to exactly the requirement
+  q.streak = getReq(kp) - 1;
+  processAnswer(true);
+  showFeedback(true, q.explanation, q.answer);
+  toast('已修正答案并记为答对', 'success');
+}
+
+function selfAssessClaim() {
+  if (data.currentQuestion) data.currentQuestion._pendingSelfAssess = false;
+  selfAssess(true, false);
+}
+
+function selfAssess(isCorrect, isForgot) {
+  processAnswer(isCorrect, isForgot);
+  const q = data.currentQuestion;
+  showFeedback(isCorrect, '', q ? q.answer : '');
+  document.getElementById('selfAssess').className = 'self-assess';
+  document.getElementById('postActions').style.display = '';
+  document.getElementById('nextBtn').focus();
+  updateTopBar();
+}
+
+// ──────────────────────────────────────
+// 8b. PROJECT MANAGEMENT
+// ──────────────────────────────────────
+function createProject(name) {
+  const p = {
+    id: uid(), name: name,
+    kps: [], stats: { today: todayStr, count: 0, correct: 0, attempts: 0 },
+    coolingPool: [], lastKilled: null, _celebrated: false, activeBatch: 1, reviewMode: false, reviewIntervalDays: DEFAULT_REVIEW_DAYS
+  };
+  data.projects.push(p);
+  data.activeProjectId = p.id;
+  saveData(data);
+  renderProjectList();
+  renderBank();
+  renderStudy();
+  updateTopBar();
+  toast(`项目"${name}"已创建`, 'success');
+}
+
+function renameProject(id, newName) {
+  const p = data.projects.find(p => p.id === id);
+  if (!p) return;
+  p.name = newName;
+  saveData(data);
+  renderProjectList();
+  toast('项目已重命名', 'info');
+}
+
+function deleteProject(id) {
+  if (data.projects.length <= 1) { toast('至少保留一个项目', 'error'); return; }
+  const p = data.projects.find(p => p.id === id);
+  if (!p) return;
+  if (!confirm(`确定删除项目"${p.name}"及其所有题目？此操作不可恢复！`)) return;
+  data.projects = data.projects.filter(p => p.id !== id);
+  if (data.activeProjectId === id) {
+    data.activeProjectId = data.projects[0].id;
+  }
+  saveData(data);
+  renderProjectList();
+  renderBank();
+  renderStudy();
+  updateTopBar();
+  toast('项目已删除', 'info');
+}
+
+function switchProject(id) {
+  if (data.activeProjectId === id) return;
+  data.activeProjectId = id;
+  data.currentKP = null;
+  data.currentQuestion = null;
+  saveData(data);
+  renderProjectList();
+  renderBank();
+  renderStudy();
+  updateTopBar();
+  const p = proj();
+  toast(`已切换到"${p.name}"`, 'info');
+}
+
+function renderProjectList() {
+  const container = document.getElementById('projectList');
+  if (!container) return;
+  container.innerHTML = '';
+  data.projects.forEach(p => {
+    const isActive = p.id === data.activeProjectId;
+    const div = document.createElement('div');
+    div.className = 'kp-item' + (isActive ? ' active-task' : '');
+    const mastered = p.kps.filter(k => !k.hidden && k.currentLevel === 'mastered').length;
+    const total = p.kps.filter(k => !k.hidden).length;
+    div.innerHTML = `
+      <div class="kp-info" style="cursor:pointer;" onclick="switchProject('${p.id}')">
+        <div class="kp-content">${escapeHtml(p.name)} ${isActive ? '(当前)' : ''}</div>
+        <div class="kp-meta">${total} 知识点 · ${mastered} 已掌握 · ${p.kps.filter(k => k.hidden).length} 已斩杀</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();renameProjectPrompt('${p.id}','${escapeHtml(p.name)}')">重命名</button>
+        ${!isActive ? `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteProject('${p.id}')">删除</button>` : ''}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renameProjectPrompt(id, currentName) {
+  const newName = prompt('输入新名称：', currentName);
+  if (newName && newName.trim() && newName.trim() !== currentName) {
+    renameProject(id, newName.trim());
+  }
+}
+
+function createProjectFromInput() {
+  const input = document.getElementById('newProjectName');
+  const name = input.value.trim();
+  if (!name) { toast('请输入项目名称', 'error'); return; }
+  createProject(name);
+  input.value = '';
+}
+
+function updateProjectSelect() {
+  const sel = document.getElementById('projectSelect');
+  if (!sel) return;
+  sel.innerHTML = '';
+  data.projects.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name;
+    if (p.id === data.activeProjectId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function checkFillAnswer(userAns, correctAns) {
+  const u = userAns.replace(/\s+/g, '').toLowerCase();
+  if (!u) return false;
+  // Accept multiple correct answers separated by commas or Chinese commas
+  const acceptable = correctAns.split(/[,，、]/).map(s => s.replace(/\s+/g, '').toLowerCase());
+  // Exact match against any single acceptable answer
+  if (acceptable.some(a => u === a)) return true;
+  // Exact match against the full unsplit answer (for multi-blank questions)
+  if (u === correctAns.replace(/\s+/g, '').toLowerCase()) return true;
+  return false;
+}
+
+// 将选择题解析中的原始字母引用替换为混排后的字母
+// 只替换中文语境下的明确模式，避免误伤"维生素A"等术语
+function translateChoiceExplanation(explanation, letterMap) {
+  if (!explanation || !letterMap) return explanation;
+  let result = explanation;
+  // 选项A / 选项B / 选项C / 选项D
+  result = result.replace(/选项([A-Da-d])/g, (_, letter) => {
+    const upper = letter.toUpperCase();
+    return '选项' + (letterMap[upper] || upper);
+  });
+  // A选项 / B选项 / C选项 / D选项
+  result = result.replace(/([A-Da-d])选项/g, (_, letter) => {
+    const upper = letter.toUpperCase();
+    return (letterMap[upper] || upper) + '选项';
+  });
+  // 答案为A / 答案是A / 答案：A / 答案:A
+  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Da-d])/g, (_, prefix, letter) => {
+    const upper = letter.toUpperCase();
+    return prefix + (letterMap[upper] || upper);
+  });
+  // 选A / 选择A
+  result = result.replace(/(选(?:择)?)\s*([A-Da-d])/g, (_, prefix, letter) => {
+    const upper = letter.toUpperCase();
+    return prefix + (letterMap[upper] || upper);
+  });
+  // A项 / 第A项
+  result = result.replace(/(第?)([A-Da-d])项/g, (_, prefix, letter) => {
+    const upper = letter.toUpperCase();
+    return prefix + (letterMap[upper] || upper) + '项';
+  });
+  // 正确选项为A / 正确选项是A / 正确选项：A
+  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Da-d])/g, (_, prefix, letter) => {
+    const upper = letter.toUpperCase();
+    return prefix + (letterMap[upper] || upper);
+  });
+  return result;
+}
+
+function showFeedback(isCorrect, explanation, answer) {
+  const fb = document.getElementById('feedback');
+  const kp = data.currentKP;
+  fb.className = 'feedback show ' + (isCorrect ? 'correct' : 'wrong');
+  fb.innerHTML = isCorrect
+    ? `✅ 回答正确！ ${kp ? weightSpan(kp, true) : ''}`
+    : `❌ 回答错误，正确答案是：<strong>${escapeHtml(answer)}</strong> ${kp ? weightSpan(kp, true) : ''}`;
+  if (explanation) {
+    fb.innerHTML += `<div class="explanation">${escapeHtml(explanation)}</div>`;
+  }
+  // "查看原知识点" + "加入错题本" + micro tip
+  if (kp && kp.content) {
+    const tips = [
+      '选对了 ≠ 真正记住了。试着闭上眼睛自己复述一遍。',
+      '你能不靠选项就把这个知识点的完整意思写出来吗？',
+      '这个知识点的关键词是哪几个？能不看原文说出来吗？',
+    ];
+    const tip = tips[Math.floor(Math.random() * tips.length)];
+    fb.innerHTML += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(0,0,0,.1);">
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+        <span id="origKPToggle" style="font-size:.78rem;color:var(--primary);cursor:pointer;user-select:none;" onclick="toggleOriginalKP()">📖 查看原知识点 ▾</span>
+        <span style="font-size:.78rem;cursor:pointer;user-select:none;${kp.inWrongBook ? 'color:var(--warning);' : 'color:var(--text-muted);'}" onclick="toggleWrongBookFromFeedback()">${kp.inWrongBook ? '★ 移出错题本' : '☆ 加入错题本'}</span>
+        <span style="font-size:.78rem;cursor:pointer;user-select:none;color:var(--text-muted);" onclick="reportBadQuestion()">答案有误？点此纠正</span>
+      </div>
+      <div style="font-size:.7rem;color:var(--text-muted);margin-top:6px;opacity:.7;">💭 ${tip}</div>
+      <div id="originalKPContent" style="display:none;margin-top:6px;padding:10px;background:rgba(0,0,0,.03);border-radius:6px;font-size:.82rem;line-height:1.7;color:var(--text);font-weight:400;width:100%;">
+        ${escapeHtml(kp.content)}
+      </div>
+    </div>`;
+  }
+}
+
+function togglePreCheckOriginal() {
+  const el = document.getElementById('preCheckOriginal');
+  if (el.style.display === 'none') {
+    el.style.display = '';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+// ── Study mode ──
+let studyMode = 'normal';  // 'normal' | 'wrongbook' | 'understand'
+let wrongbookSub = 'active';  // 'active' | 'mastered'
+
+function setStudyMode(mode) {
+  studyMode = mode;
+  wrongbookSub = 'active';
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+  document.getElementById('wrongbookSubtabs').style.display = mode === 'wrongbook' ? '' : 'none';
+  document.getElementById('understandList').style.display = mode === 'understand' ? '' : 'none';
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('doneState').style.display = 'none';
+  document.getElementById('questionCard').style.display = 'none';
+  document.getElementById('modeTabs').style.display = '';
+  document.querySelectorAll('.mode-subtab').forEach(t => t.classList.remove('active'));
+  document.querySelector('[data-sub="active"]').classList.add('active');
+  if (mode === 'understand') renderUnderstandList();
+  else renderStudy();
+}
+
+function setWrongbookSub(sub) {
+  wrongbookSub = sub;
+  document.querySelectorAll('.mode-subtab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-sub="${sub}"]`).classList.add('active');
+  renderStudy();
+}
+
+function switchBatch(batchNum) {
+  const p = proj();
+  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  if (batchNum < 1 || batchNum > maxBatch) return;
+  p.activeBatch = batchNum;
+  saveData(data);
+  renderStudy();
+}
+
+function updateBatchSelect() {
+  const sel = document.getElementById('batchSelect');
+  if (!sel) return;
+  const p = proj();
+  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  const activeBatch = p.activeBatch || 1;
+  if (maxBatch <= 1 || studyMode !== 'normal' || p.reviewMode) {
+    sel.style.display = 'none';
+    return;
+  }
+  sel.style.display = '';
+  let html = '';
+  for (let b = 1; b <= maxBatch; b++) {
+    const batchKPs = p.kps.filter(k => !k.hidden && (k.batch || 1) === b);
+    const mastered = batchKPs.filter(k => k.currentLevel === 'mastered').length;
+    const total = batchKPs.length;
+    const pct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+    const selAttr = b === activeBatch ? ' selected' : '';
+    html += '<option value="' + b + '"' + selAttr + '>第' + b + '批 ' + mastered + '/' + total + ' (' + pct + '%)</option>';
+  }
+  sel.innerHTML = html;
+}
+
+function renderUnderstandList() {
+  const p = proj();
+  const items = p.kps.filter(k => {
+    if (k.hidden) return false;
+    return ['choice','fill_blank','short_answer'].some(t => (k.questions[t] || []).some(q => q.understandOnly));
+  });
+  document.getElementById('understandListMsg').style.display = items.length === 0 ? '' : 'none';
+  const container = document.getElementById('understandListItems');
+  container.innerHTML = items.map(kp => {
+    const uoCount = ['choice','fill_blank','short_answer'].reduce((s, t) => s + (kp.questions[t] || []).filter(q => q.understandOnly).length, 0);
+    const totalQ = ['choice','fill_blank','short_answer'].reduce((s, t) => s + (kp.questions[t] || []).length, 0);
+    return `
+    <div class="kp-item">
+      <div class="kp-info" style="cursor:pointer;" onclick="showKPOriginal('${kp.id}')">
+        <div class="kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
+        <div class="kp-meta">${levelLabel(kp.currentLevel)} · <span class="${weightLabel(kp).cls}">${weightLabel(kp).emoji} ${weightLabel(kp).text}</span> · 仅了解 ${uoCount}/${totalQ} 题</div>
+      </div>
+      <div style="flex-shrink:0;">
+        <button class="btn btn-sm btn-primary" onclick="event.stopPropagation();restoreFromUnderstand('${kp.id}')">全部恢复</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showKPOriginal(kpId) {
+  const kp = proj().kps.find(k => k.id === kpId);
+  if (!kp) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'qv-overlay';
+  overlay.id = 'kpOriginalOverlay';
+  overlay.innerHTML = `
+    <div class="qv-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">📖 知识点原文</h3>
+        <button class="btn btn-sm" onclick="document.getElementById('kpOriginalOverlay').remove()">✕ 关闭</button>
+      </div>
+      <div style="white-space:pre-wrap;line-height:1.8;font-size:.9rem;">${escapeHtml(kp.content || '(无原文)')}</div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+}
+
+function restoreFromUnderstand(kpId) {
+  const kp = proj().kps.find(k => k.id === kpId);
+  if (!kp) return;
+  ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+    (kp.questions[t] || []).forEach(q => { q.understandOnly = false; });
+  });
+  saveData(data);
+  renderUnderstandList();
+  toast('已恢复全部题目为正常刷题模式', 'info');
+}
+
+// ── Understand-only toggle (per-question) ──
+function toggleUnderstandOnly() {
+  const q = data.currentQuestion;
+  if (!q) return;
+  q.understandOnly = !q.understandOnly;
+  saveData(data);
+  updateKPButtons();
+  // Refresh badge
+  const badge = document.getElementById('qBadge');
+  if (badge) {
+    if (q.understandOnly) badge.classList.add('qp-badge-understand');
+    else badge.classList.remove('qp-badge-understand');
+    const typeLabel = questionTypeLabel(q.type) + (q.understandOnly ? ' (了解)' : '');
+    badge.textContent = typeLabel;
+  }
+  // If toggled on a short_answer question and all SA questions are now understandOnly, auto-promote
+  if (q.understandOnly && data.currentKP && data.currentKP.currentLevel === 'short_answer') {
+    const saqs = data.currentKP.questions.short_answer || [];
+    if (saqs.length > 0 && saqs.every(sq => sq.understandOnly)) {
+      // All short_answer questions are understandOnly — advance KP
+      const kp = data.currentKP;
+      kp.currentLevel = 'mastered';
+      kp.masteredAt = Date.now();
+      if (kp.inWrongBook) { kp.wrongCycles = (kp.wrongCycles || 0) + 1; kp._wrongJustMastered = true; }
+      saveData(data);
+      toast('所有简答题均已标为仅了解，知识点直接掌握', 'success');
+      setTimeout(() => renderStudy(), 500);
+      return;
+    }
+  }
+  toast(q.understandOnly ? '本题已标为仅了解（选择+填空后跳过简答）' : '已取消仅了解标记，恢复完整三级递进', 'info');
+}
+
+// ── Wrong book toggle ──
+function toggleWrongBook() {
+  const kp = data.currentKP;
+  if (!kp) return;
+  kp.inWrongBook = !kp.inWrongBook;
+  if (!kp.inWrongBook) { kp.wrongCycles = 0; kp._wrongJustMastered = false; }
+  saveData(data);
+  updateKPButtons();
+  toast(kp.inWrongBook ? '已加入错题本' : '已移出错题本', 'info');
+}
+
+let _pendingBatchNum = 0;
+
+function buildBatchSummary(batchNum) {
+  const p = proj();
+  const batchKPs = p.kps.filter(k => (k.batch || 1) === batchNum);
+  const mastered = batchKPs.filter(k => k.currentLevel === 'mastered').length;
+  const killed = batchKPs.filter(k => k.hidden).length;
+  const inWrong = batchKPs.filter(k => k.inWrongBook).length;
+  const total = batchKPs.length;
+
+  // Weak points: top 3 active KPs by weight within this batch only
+  const weakCandidates = batchKPs.filter(k => !k.hidden && k.currentLevel !== 'mastered').sort((a, b) => b.weight - a.weight);
+  const weakIds = new Set(weakCandidates.slice(0, 3).map(k => k.id));
+
+  const totalQ = batchKPs.reduce((s, kp) => s + (kp.questions.choice?.length||0) + (kp.questions.fill_blank?.length||0) + (kp.questions.short_answer?.length||0), 0);
+
+  _pendingBatchNum = batchNum;
+
+  // Build KP cards sorted by original order (preserve document sequence)
+  const kpCards = batchKPs.map((kp, i) => {
+    const cQ = kp.questions.choice?.length || 0;
+    const fQ = kp.questions.fill_blank?.length || 0;
+    const sQ = kp.questions.short_answer?.length || 0;
+    const totalKpQ = cQ + fQ + sQ;
+    const uoCount = (kp.questions.choice || []).filter(q => q.understandOnly).length
+                  + (kp.questions.fill_blank || []).filter(q => q.understandOnly).length
+                  + (kp.questions.short_answer || []).filter(q => q.understandOnly).length;
+    const isWeak = weakIds.has(kp.id);
+    const isMastered = kp.currentLevel === 'mastered';
+    const statusIcon = kp.hidden ? '💀' : isMastered ? '✅' : kp.currentLevel === 'short_answer' ? '📄' : kp.currentLevel === 'fill_blank' ? '✏️' : '📝';
+    const statusLabel = kp.hidden ? '已斩杀' : isMastered ? '已掌握' : `停留在「${levelLabel(kp.currentLevel)}」`;
+    return `
+      <div class="batch-kp-card${isWeak ? ' batch-kp-weak' : ''}" id="batchKp-${kp.id}">
+        <div class="batch-kp-header">
+          <span class="batch-kp-idx">#${i + 1}</span>
+          <span class="batch-kp-status">${statusIcon} ${statusLabel}</span>
+          <span class="batch-kp-weight"><span class="${weightLabel(kp).cls}">${weightLabel(kp).emoji} ${weightLabel(kp).text}</span></span>
+        </div>
+        <div class="batch-kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
+        <div class="batch-kp-meta">
+          <span>标签：${escapeHtml((kp.tags || []).join(' · ') || '无')}</span>
+          <span>题目：选择${cQ} 填空${fQ} 简答${sQ}（共${totalKpQ}题）</span>
+          ${uoCount > 0 ? `<span class="batch-kp-badge">仅了解 ${uoCount} 题</span>` : ''}
+          ${kp.inWrongBook ? '<span class="batch-kp-badge" style="background:#fef3c7;color:#92400e;">★ 错题本</span>' : ''}
+          ${isWeak ? '<span class="batch-kp-badge" style="background:#fee2e2;color:#991b1b;">⚠ 薄弱</span>' : ''}
+        </div>
+        <div class="batch-kp-actions">
+          <button class="btn btn-sm add-next-batch-btn" onclick="addToNextBatch('${kp.id}')"${kp.hidden ? ' disabled' : ''}>📥 加入下一批继续刷</button>
+          <button class="btn btn-sm btn-outline" onclick="viewKPQuestions('${kp.id}')">🔍 查看本题</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  const card = document.getElementById('batchSummary');
+  card.style.display = '';
+  card.innerHTML = `
+    <div style="font-size:2.5rem;margin-bottom:8px;">🎉</div>
+    <h2 style="margin-bottom:4px;">第 ${batchNum} 批已掌握！</h2>
+    <p style="color:var(--text-secondary);margin-bottom:4px;">${total} 知识点 · ${mastered} 已掌握 · ${killed} 已斩杀 · ${inWrong} 在错题本 · 共 ${totalQ} 题</p>
+    <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:16px;">📋 以下是本批次全部知识点原文，请逐条复检确认掌握情况。标记 ⚠薄弱 的为建议重点回顾。</p>
+    <div class="batch-kp-list">${kpCards}</div>
+    <div style="margin-top:20px;">
+      ${batchNum < Math.max(...p.kps.map(k => k.batch || 1), 1)
+        ? `<button class="btn btn-primary btn-lg" onclick="advanceToNextBatch()">进入第 ${batchNum + 1} 批</button>`
+        : `<button class="btn btn-primary btn-lg" onclick="advanceToNextBatch()">✅ 完成，返回学习</button>`}
+    </div>
+  `;
+
+  // Hide question card, empty state, done state
+  document.getElementById('questionCard').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('doneState').style.display = 'none';
+  document.getElementById('modeTabs').style.display = 'none';
+  document.getElementById('postActions').style.display = 'none';
+}
+
+function advanceToNextBatch() {
+  const p = proj();
+  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  if (_pendingBatchNum < maxBatch) {
+    p.activeBatch = _pendingBatchNum + 1;
+    saveData(data);
+    document.getElementById('batchSummary').style.display = 'none';
+    document.getElementById('modeTabs').style.display = '';
+    toast(`已进入第 ${p.activeBatch} 批`, 'success');
+  } else {
+    // Last batch done — bump past maxBatch so renderStudy won't re-trigger summary
+    p.activeBatch = maxBatch + 1;
+    saveData(data);
+    document.getElementById('batchSummary').style.display = 'none';
+    document.getElementById('modeTabs').style.display = '';
+  }
+  _pendingBatchNum = 0;
+  renderStudy();
+}
+
+function addToNextBatch(kpId) {
+  const p = proj();
+  const kp = p.kps.find(k => k.id === kpId);
+  if (!kp) return;
+  const nextBatch = (p.activeBatch || 1) + 1;
+  kp.batch = nextBatch;
+  // Reset to choice level so it can be practiced again
+  const order = getLevelOrder(kp);
+  kp.currentLevel = order.length > 0 ? order[0] : 'choice';
+  // Reset all question streaks
+  ['choice','fill_blank','short_answer'].forEach(lvl => {
+    (kp.questions[lvl] || []).forEach(qq => { qq.streak = 0; });
+  });
+  kp.weight = Math.min(500, (kp.weight || 100) + 20); // slight weight bump
+  kp.hidden = false; // unhide if killed
+  saveData(data);
+  // Update the card's button state
+  const btn = document.querySelector(`#batchKp-${kpId} .add-next-batch-btn`);
+  if (btn) { btn.disabled = true; btn.textContent = '✓ 已加入下一批'; }
+  toast(`已加入第 ${nextBatch} 批，进度已重置`, 'info');
+}
+
+function viewKPQuestions(kpId) {
+  const p = proj();
+  const kp = p.kps.find(k => k.id === kpId);
+  if (!kp) return;
+  const types = [
+    { key: 'choice', label: '选择题', cls: 'qv-choice' },
+    { key: 'fill_blank', label: '填空题', cls: 'qv-fill' },
+    { key: 'short_answer', label: '简答题', cls: 'qv-short' }
+  ];
+  let questionsHtml = '';
+  let qCount = 0;
+  for (const t of types) {
+    const qs = kp.questions[t.key] || [];
+    if (qs.length === 0) continue;
+    qCount += qs.length;
+    questionsHtml += `<div style="font-weight:600;font-size:.85rem;margin:12px 0 6px;color:var(--text-secondary);">${t.label}（${qs.length} 题）</div>`;
+    for (const q of qs) {
+      let answerHtml = '';
+      if (t.key === 'choice') {
+        const correctLetter = (q.answer || '').trim().charAt(0).toUpperCase();
+        answerHtml = `<span style="color:var(--success);">✓ ${correctLetter}. ${escapeHtml(q.options?.find(opt => opt.trim().charAt(0).toUpperCase() === correctLetter) || q.answer)}</span>`;
+      } else {
+        answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(q.answer || '')}</span>`;
+      }
+      questionsHtml += `
+        <div class="qv-question">
+          <span class="qv-q-type ${t.cls}">${t.label}${q.understandOnly ? ' (了解)' : ''}</span>
+          <div class="qv-q-text">${escapeHtml(q.text)}</div>
+          <div class="qv-q-answer">${answerHtml}</div>
+          ${q.explanation ? `<div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;">💡 ${escapeHtml(q.explanation)}</div>` : ''}
+        </div>`;
+    }
+  }
+  const overlay = document.createElement('div');
+  overlay.className = 'qv-overlay';
+  overlay.id = 'qvOverlay';
+  overlay.innerHTML = `
+    <div class="qv-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;">🔍 ${escapeHtml((kp.content||'').slice(0, 50))}${(kp.content||'').length > 50 ? '...' : ''}</h3>
+        <button class="btn btn-sm" onclick="document.getElementById('qvOverlay').remove()">✕ 关闭</button>
+      </div>
+      <p style="font-size:.78rem;color:var(--text-muted);margin-bottom:12px;">${escapeHtml(kp.tags?.join(' · ') || '')} · ${levelLabel(kp.currentLevel)} · <span class="${weightLabel(kp).cls}">${weightLabel(kp).emoji} ${weightLabel(kp).text}</span></p>
+      ${questionsHtml || '<p style="color:var(--text-muted);">该知识点暂无题目</p>'}
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+}
+
+function renderKPTypeProgress(kp) {
+  const container = document.getElementById('kpTypeProgress');
+  if (!container) return;
+  const order = ['choice', 'fill_blank', 'short_answer'];
+  const labels = { choice: '选择', fill_blank: '填空', short_answer: '简答' };
+  const currentIdx = order.indexOf(kp.currentLevel);
+  let html = '';
+  for (let i = 0; i < order.length; i++) {
+    const lvl = order[i];
+    const qs = kp.questions[lvl] || [];
+    // 简答阶段排除仅了解题目
+    const eligible = lvl === 'short_answer' ? qs.filter(q => !q.understandOnly) : qs;
+    const hasQs = eligible.length > 0;
+    if (!hasQs) {
+      html += `<span class="kp-type-step none">${labels[lvl]} —</span>`;
+    } else if (i < currentIdx) {
+      // 已过去的阶段 — 始终显示完成
+      html += `<span class="kp-type-step done">${labels[lvl]} ✓</span>`;
+    } else if (i === currentIdx) {
+      // 当前阶段 — 显示实时进度
+      const done = eligible.filter(q => (q.streak || 0) >= getReq(kp)).length;
+      html += `<span class="kp-type-step current">${labels[lvl]} ${done}/${eligible.length}</span>`;
+    } else {
+      // 未来阶段
+      html += `<span class="kp-type-step">${labels[lvl]}</span>`;
+    }
+    if (i < order.length - 1) html += '<span style="color:var(--text-muted);opacity:.3;">→</span>';
+  }
+  container.innerHTML = html;
+}
+
+function refreshQuestionStats() {
+  // Immediately update the displayed streak/progress after answering
+  const kp = data.currentKP;
+  const q = data.currentQuestion;
+  if (!kp || !q) return;
+  const req = getReq(kp); const qStreak = q.streak || 0;
+  const levelQs = kp.questions[kp.currentLevel] || [];
+  const eligibleLvlQs = kp.currentLevel === 'short_answer' ? levelQs.filter(q => !q.understandOnly) : levelQs;
+  const levelQCount = eligibleLvlQs.length;
+  const doneCount = eligibleLvlQs.filter(q => (q.streak || 0) >= req).length;
+  document.getElementById('qLevel').textContent = `本题连对 ${qStreak}/${req} · 本题型进度 ${doneCount}/${levelQCount}`;
+  renderKPTypeProgress(kp);
+}
+
+function updateKPButtons() {
+  const kp = data.currentKP;
+  const q = data.currentQuestion;
+  // Understand button — per-question state
+  const uBtn = document.getElementById('qpUnderstandBtn');
+  const uTip = document.getElementById('qpUnderstandTip');
+  const wrap = document.getElementById('qpUnderstandWrap');
+  if (!kp || !uBtn) return;
+  wrap.style.display = '';
+  if (q && q.understandOnly) {
+    uBtn.classList.add('flagged');
+    uTip.textContent = '本题已标为仅了解，点击取消';
+  } else {
+    uBtn.classList.remove('flagged');
+    uTip.textContent = '标本题为了解型（跳过简答）';
+  }
+  // Star button
+  const sBtn = document.getElementById('qpStarBtn');
+  const sTip = document.getElementById('qpStarTip');
+  if (kp.inWrongBook) {
+    sBtn.classList.add('starred');
+    sBtn.textContent = '★';
+    sTip.textContent = `错题本中${kp.wrongCycles > 0 ? ' (已攻克' + kp.wrongCycles + '次)' : ''}，点击移出`;
+  } else {
+    sBtn.classList.remove('starred');
+    sBtn.textContent = '☆';
+    sTip.textContent = '加入错题本';
+  }
+}
+
+function reportBadQuestion() {
+  const kp = data.currentKP;
+  const q = data.currentQuestion;
+  if (!kp || !q) return;
+
+  // 选择题：弹出选项面板让用户重新指定正确答案
+  if (q.type === 'choice' && q.options && q.options.length > 0) {
+    showAnswerCorrectionPanel(q, kp);
+    return;
+  }
+
+  // 非选择题：直接跳过
+  q.streak = getReq(kp);
+  saveData(data);
+  refreshQuestionStats();
+  toast('已记录反馈，该题不会再次出现', 'info');
+  nextQuestion();
+}
+
+function showAnswerCorrectionPanel(q, kp) {
+  // 撤销之前的错误惩罚（如果有的话）
+  if (q._preWrongWeight !== undefined) {
+    proj().stats.count--;
+    proj().stats.attempts--;
+    kp.weight = q._preWrongWeight;
+    delete q._preWrongWeight;
+  }
+  delete q._userChoice;
+
+  // 去掉选项的字母前缀，展示纯文本
+  const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
+  const letters = ['A', 'B', 'C', 'D'];
+
+  // 替换反馈内容和操作区，展示纠正面板
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback show';
+  fb.style.background = '#fef3c7'; fb.style.color = '#92400e'; fb.style.border = '1px solid #fcd34d';
+  fb.innerHTML = '<strong>⚠️ 请选择本题的正确答案：</strong>';
+
+  const optList = document.getElementById('optionsList');
+  optList.innerHTML = '';
+  optList.style.display = '';
+  stripped.forEach((content, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+    btn.innerHTML = `<span class="opt-letter">${letters[i]}</span><span>${escapeHtml(content)}</span>`;
+    btn.onclick = () => applyAnswerCorrection(q, kp, content);
+    optList.appendChild(btn);
+  });
+
+  document.getElementById('postActions').style.display = 'none';
+  document.getElementById('selfAssess').className = 'self-assess';
+}
+
+function applyAnswerCorrection(q, kp, correctContent) {
+  // 真正修正答案键
+  q.answer = correctContent;
+  // 预设 streak 使 processAnswer(true) 恰好达到连对要求
+  q.streak = getReq(kp) - 1;
+  processAnswer(true);
+  saveData(data);
+  updateTopBar();
+  toast('已修正答案键并记为答对，感谢反馈', 'success');
+  nextQuestion();
+}
+
+function toggleWrongBookFromFeedback() {
+  const kp = data.currentKP;
+  if (!kp) return;
+  kp.inWrongBook = !kp.inWrongBook;
+  if (!kp.inWrongBook) { kp.wrongCycles = 0; }
+  saveData(data);
+  updateKPButtons();
+  // Just toggle the link text (avoid rebuilding feedback)
+  const links = document.querySelectorAll('#feedback span[onclick*=\"toggleWrongBookFromFeedback\"]');
+  links.forEach(el => {
+    el.style.color = kp.inWrongBook ? 'var(--warning)' : 'var(--text-muted)';
+    el.textContent = kp.inWrongBook ? '★ 移出错题本' : '☆ 加入错题本';
+  });
+  toast(kp.inWrongBook ? '已加入错题本' : '已移出错题本', 'info');
+}
+
+function toggleOriginalKP() {
+  const el = document.getElementById('originalKPContent');
+  const btn = document.getElementById('origKPToggle');
+  if (el && btn) {
+    if (el.style.display === 'none') {
+      el.style.display = '';
+      btn.innerHTML = '📖 查看原知识点 ▴';
+    } else {
+      el.style.display = 'none';
+      btn.innerHTML = '📖 查看原知识点 ▾';
+    }
+  }
+}
+
+
+function printWrongbook() {
+  const wrongKPs = proj().kps.filter(k => k.inWrongBook && !k.hidden);
+  if (wrongKPs.length === 0) { toast('错题本中没有可打印的内容', 'error'); return; }
+  let lines = [];
+  wrongKPs.forEach((kp, i) => {
+    lines.push('========================================');
+    lines.push('【知识点 ' + (i + 1) + '】' + (kp.content || kp.tags.join(' · ')));
+    if (kp.tags && kp.tags.length) lines.push('标签：' + kp.tags.join(', '));
+    lines.push('');
+    ['choice', 'fill_blank', 'short_answer'].forEach(lvl => {
+      const qs = kp.questions[lvl] || [];
+      if (qs.length === 0) return;
+      const lvlName = {choice: '选择题', fill_blank: '填空题', short_answer: '简答题'}[lvl];
+      qs.forEach((q, qi) => {
+        lines.push('【' + lvlName + ' ' + (qi + 1) + '】' + q.text);
+        if (lvl === 'choice' && q.options) {
+          q.options.forEach(o => lines.push('  ' + o));
+        }
+        lines.push('答案：' + (Array.isArray(q.blanks) ? q.blanks.join('、') : Array.isArray(q.answer) ? q.answer.join(', ') : q.answer));
+        lines.push('');
+      });
+    });
+  });
+  const content = lines.join('\n');
+  const w = window.open('', '_wrongbook_print');
+  w.document.write('<pre style="font-family:inherit;white-space:pre-wrap;max-width:720px;margin:0 auto;padding:20px;line-height:1.8;font-size:14px;">' + content.replace(/</g, '&lt;') + '</pre><script>window.onload=function(){window.print();}<\/script>');
+  w.document.close();
+  toast('已生成' + wrongKPs.length + '个错题知识点的打印页面，可保存为 PDF', 'success');
+}
+
+function nextQuestion() {
+  // 简答题自评面板未操作时，默认按答错记录
+  const q = data.currentQuestion;
+  if (q && q._pendingSelfAssess) {
+    q._pendingSelfAssess = false;
+    processAnswer(false, false);
+  }
+  renderStudy();
+}
+
+function killCurrent() {
+  if (!data.currentKP) return;
+  killKP(data.currentKP.id);
+  renderBank();
+  renderStudy();
+}
+
+// ──────────────────────────────────────
+// 9. BANK VIEW
+// ──────────────────────────────────────
+function renderBank() {
+  renderProjectList();
+  updateProjectSelect();
+  const list = document.getElementById('kpList');
+  list.innerHTML = '';
+  const active = proj().kps.filter(k => !k.hidden);
+  const hidden = proj().kps.filter(k => k.hidden);
+  if (active.length === 0 && hidden.length === 0) {
+    list.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:24px;">暂无知识点</p>';
+    return;
+  }
+
+  // Active KPs
+  active.forEach(kp => {
+    renderKPItem(list, kp);
+  });
+
+  // Hidden KPs (separator)
+  if (hidden.length > 0) {
+    const sep = document.createElement('div');
+    sep.style.cssText = 'padding:12px 0;margin-top:8px;border-top:1px dashed var(--border);font-size:.8rem;color:var(--text-muted);text-align:center;';
+    sep.textContent = `🔪 已斩杀 (${hidden.length}个，${RESPAWN_DAYS}天后自动复活)`;
+    list.appendChild(sep);
+    hidden.forEach(kp => {
+      renderKPItem(list, kp);
+    });
+  }
+}
+
+function renderKPItem(list, kp) {
+  const totalQ = (kp.questions.choice?.length || 0) + (kp.questions.fill_blank?.length || 0) + (kp.questions.short_answer?.length || 0);
+  const div = document.createElement('div');
+  div.className = 'kp-item' + (kp.hidden ? ' killed' : '');
+  const batchLabel = kp.batch ? `第${kp.batch}批 · ` : '';
+  const respawnInfo = kp.hidden && kp.killedAt
+    ? ` · ${Math.round((Date.now() - kp.killedAt) / 3600000)}小时前斩杀`
+    : '';
+  div.innerHTML = `
+    <div class="kp-info" style="cursor:pointer;" onclick="viewKPQuestions('${kp.id}')" title="点击查看知识点原文及所有题目">
+      <div class="kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
+      <div class="kp-meta">
+        <span class="level-dot ${kp.currentLevel === 'mastered' ? 'level-mastered' : kp.currentLevel === 'short_answer' ? 'level-short' : kp.currentLevel === 'fill_blank' ? 'level-fill' : 'level-choice'}"></span>
+        ${batchLabel}${levelLabel(kp.currentLevel)} · ${totalQ} 题 · <span class="${weightLabel(kp).cls}">${weightLabel(kp).emoji} ${weightLabel(kp).text}</span>${respawnInfo}
+        ${kp.hidden ? ' · 🔪 已斩杀' : ''}
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0;">
+      ${kp.hidden ? `<button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();unkillKP('${kp.id}')">恢复</button>` : `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();killKP('${kp.id}'); renderBank();">斩杀</button>`}
+      <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();resetKP('${kp.id}')">重置</button>
+    </div>
+  `;
+  list.appendChild(div);
+}
+
+function resetKP(kpId) {
+  const kp = proj().kps.find(k => k.id === kpId);
+  if (!kp) return;
+  kp.currentLevel = getLevelOrder(kp)[0] || 'choice';
+  kp.weight = 100;
+  kp.hidden = false;
+  kp.killedAt = null;
+  kp._wasCorrectBefore = false;
+  kp._peakLevel = null;
+  kp.inWrongBook = false;
+  kp.wrongCycles = 0;
+  // Reset all question streaks and understandOnly flags
+  ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+    (kp.questions[t] || []).forEach(q => { q.streak = 0; q.understandOnly = false; });
+  });
+  saveData(data);
+  renderBank();
+  renderStudy();
+  toast('知识点已重置', 'info');
+}
+
+// ──────────────────────────────────────
+// 10. IMPORT / EXPORT
+// ──────────────────────────────────────
+
+// Split text into API-sized chunks at paragraph boundaries, preferring
+// top-level numbered item boundaries to avoid cutting mid-concept.
+// Also protects parallel short-list items from being merged.
+function splitIntoChunks(text) {
+  // Split into paragraphs: DOCX uses \n\n, pasted text uses \n
+  const rawParas = text.split(/\n\n|\n/).map(p => p.trim()).filter(p => p.length > 0);
+  if (rawParas.length === 0) return [text];
+
+  // Detect top-level item boundaries: e.g. "1、…" "26．…" "30.…"
+  // Must start with 1-2 digits, then Chinese/JP punctuation, then Chinese char
+  const TOP_RE = /^\d{1,2}[、．.]\s*[一-鿿]/;
+  const isTop = (p) => TOP_RE.test(p);
+
+  // Plan C: detect parallel short-list runs (≥2 consecutive short paragraphs
+  // without numbering, similar length). These are characteristic lists that
+  // should not be merged into a blob.
+  const isShortPlain = (p) => {
+    const len = p.length;
+    return len >= 5 && len <= 60 && !/^[\d(（①②③④⑤⑥⑦⑧⑨⑩第]/.test(p);
+  };
+  const parallelSet = new Set();
+  for (let i = 0; i < rawParas.length; ) {
+    if (isShortPlain(rawParas[i])) {
+      let j = i + 1;
+      while (j < rawParas.length && isShortPlain(rawParas[j])) j++;
+      if (j - i >= 2) {
+        for (let k = i; k < j; k++) parallelSet.add(k);
+      }
+      i = j;
+    } else {
+      i++;
+    }
+  }
+
+  // Merge very short adjacent paragraphs (bare titles like "第一章").
+  // Preserve parallel list groups — join them with ； instead of merging.
+  const paras = [];
+  for (let i = 0; i < rawParas.length; ) {
+    if (parallelSet.has(i)) {
+      let group = rawParas[i];
+      i++;
+      while (i < rawParas.length && parallelSet.has(i)) {
+        group += '；' + rawParas[i];
+        i++;
+      }
+      paras.push(group);
+    } else {
+      let merged = rawParas[i];
+      i++;
+      while (i < rawParas.length && !parallelSet.has(i) && merged.length < 60) {
+        merged += '\n' + rawParas[i];
+        i++;
+      }
+      paras.push(merged);
+    }
+  }
+
+  const MAX_CHUNK = 2000; // chars per chunk — enough for ~8 KPs, safe for 8192 token output
+  const chunks = [];
+  let current = '';
+  for (let i = 0; i < paras.length; i++) {
+    const para = paras[i];
+    const candidate = current ? current + '\n\n' + para : para;
+    if (candidate.length > MAX_CHUNK && current) {
+      // Prefer cutting at a top-level boundary within the next 3 paragraphs
+      let cutAt = i; // default: cut before current paragraph
+      for (let look = i; look < Math.min(i + 3, paras.length); look++) {
+        if (isTop(paras[look])) {
+          // Found a boundary — include intermediate paragraphs in this chunk
+          let extended = current;
+          for (let k = i; k < look; k++) {
+            extended += '\n\n' + paras[k];
+          }
+          // Only extend if it doesn't blow up the chunk too much
+          if (extended.length < MAX_CHUNK * 1.5) {
+            chunks.push(extended.trim());
+            current = '';
+            i = look - 1; // will be incremented by loop to start at `look`
+            cutAt = -1;   // signal that we already handled the cut
+            break;
+          }
+          break;
+        }
+      }
+      if (cutAt >= 0) {
+        chunks.push(current.trim());
+        current = para;
+      }
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.trim()) chunks.push(current.trim());
+
+  // Add brief context to chunks after the first
+  for (let c = 1; c < chunks.length; c++) {
+    chunks[c] = '[接上文，第' + (c + 1) + '/' + chunks.length + '块] ' + chunks[c];
+  }
+
+  return chunks.length > 0 ? chunks : [text];
+}
+let _pendingText = null;  // 预检通过待生成的文本
+
+async function aiGenerate() {
+  const fileInput = document.getElementById('fileInput');
+  const pasteText = document.getElementById('pasteText').value.trim();
+  const btn = document.getElementById('aiGenerateBtn');
+  const status = document.getElementById('aiStatus');
+  const summary = document.getElementById('aiSummary');
+  const panel = document.getElementById('aiProgressPanel');
+
+  // Phase 2: user confirmed pre-check, now actually generate
+  if (_pendingText) {
+    const text = _pendingText;
+    _pendingText = null;
+    summary.style.display = 'none';
+    await doGenerate(text);
+    return;
+  }
+
+  // Phase 1: parse input, run pre-check
+  let text = pasteText;
+  let docxImageCount = 0;
+  if (fileInput.files.length > 0) {
+    const file = fileInput.files[0];
+    try {
+      if (file.name.endsWith('.docx')) {
+        const parsed = await DocxParser.extractText(file);
+        text = parsed.text;
+        docxImageCount = parsed.imageCount || 0;
+      } else {
+        text = await file.text();
+      }
+    } catch (e) {
+      toast('文件解析失败：' + e.message, 'error');
+      return;
+    }
+  }
+
+  if (!text || text.length < 10) {
+    toast('请上传文件或粘贴至少10个字的知识点文本', 'error');
+    return;
+  }
+
+  // Detect image-based PDF: text is suspiciously short
+  const fileWasPDF = fileInput.files.length > 0 && fileInput.files[0].name.endsWith('.pdf');
+  const isImagePDF = fileWasPDF && text.length < 50;
+
+  if (text.length > 30000) {
+    toast('文本过长，建议分批导入（每次不超过30000字）', 'error');
+    return;
+  }
+
+  // Save original for recovery
+  const originalText = text;
+
+  // Pre-check: split locally and show preview
+  const chunks = splitIntoChunks(text);
+  // Estimate knowledge points from paragraph count (rough: ~3 paras per KP)
+  const paraCount = text.split(/\n\n|\n/).filter(p => p.trim()).length;
+  const estimatedItems = Math.max(1, Math.round(paraCount / 3));
+  const estimatedTokens = chunks.length * 4000;
+
+  panel.style.display = 'none';
+  summary.style.display = '';
+  summary.innerHTML = `
+    <div class="ai-summary-header">📋 预检结果</div>
+    <div class="ai-summary-cards">
+      ${isImagePDF ? `<div class="ai-summary-card" style="border-left-color:var(--danger);background:var(--danger-light);margin-bottom:10px;">
+        <div class="ai-summary-card-title" style="color:var(--danger);">⚠️ 检测到图片型 PDF</div>
+        <div class="ai-summary-card-meta">此 PDF 无法提取文字内容（仅解析出 ${text.length} 字）。请将内容复制到 Word 或直接粘贴文本后重试。</div>
+      </div>` : ''}
+      ${docxImageCount > 0 ? `<div class="ai-summary-card" style="border-left-color:var(--warning);background:var(--warning-light);margin-bottom:10px;">
+        <div class="ai-summary-card-title" style="color:#92400e;">🖼️ 检测到 ${docxImageCount} 张图片（已跳过）</div>
+        <div class="ai-summary-card-meta">文档中含有图片（可能是 PPT 截图或流程图），其内容无法被 AI 识别。如这些图片包含重要信息，请在编辑原文时补充文字描述，否则相关的知识点可能不完整。</div>
+      </div>` : ''}
+      <div class="ai-summary-card" style="border-left-color:var(--primary);">
+        <div class="ai-summary-card-title">📝 检测到约 <strong>${estimatedItems || '?'}</strong> 个知识点 <span style="font-size:.72rem;color:var(--text-muted);cursor:pointer;font-weight:400;" onclick="togglePreCheckOriginal()">（编辑原文）</span></div>
+        <div class="ai-summary-card-meta">
+          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${text.length} 字${chunks.length > 1 ? `，将自动分 ${chunks.length} 次调用 API（每批≤12条，防止溢出）` : '，单次调用即可完成'}</span>
+        </div>
+        <div class="ai-summary-card-meta" style="margin-top:4px;">
+          <span style="font-size:.78rem;color:var(--text-muted);">预计消耗约 ${estimatedTokens} token${chunks.length > 1 ? ` · 整个过程约需 ${chunks.length * 15}-${chunks.length * 30} 秒` : ''}</span>
+        </div>
+        <div id="preCheckOriginal" style="display:none;margin-top:10px;">
+          <textarea id="preCheckTextarea" style="width:100%;min-height:150px;max-height:300px;padding:10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.78rem;line-height:1.6;font-family:inherit;resize:vertical;outline:none;">${escapeHtml(text)}</textarea>
+          <div style="margin-top:6px;font-size:.72rem;color:var(--text-muted);">💡 可直接在此编辑文本（删除多余内容、修正解析错误），改完后点击"开始生成"即可。 <span style="color:var(--primary);cursor:pointer;" onclick="restoreOriginalText()">恢复原文</span></div>
+        </div>
+      </div>
+    </div>
+    <p id="preCheckWarning" style="margin-top:12px;font-size:.8rem;color:var(--warning);display:none;">⚠️ 未检测到清晰的序号结构，AI 可能无法正确拆分知识点。建议为每条知识点添加序号（如"1、""2."）。</p>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-primary btn-lg" id="confirmGenerateBtn" onclick="confirmGenerate()">🚀 开始生成</button>
+      <button class="btn btn-ghost" onclick="clearPending()">取消</button>
+    </div>
+  `;
+
+  // Store original text for recovery
+  window._preCheckOriginal = originalText;
+
+  // Warn if text is dense and unstructured (very few paragraphs for its length)
+  if (paraCount < 3 && text.length > 1000) {
+    document.getElementById('preCheckWarning').style.display = '';
+  }
+
+  _pendingText = text;
+  btn.disabled = true;
+  btn.innerHTML = '⏳ 请先确认预检结果';
+  status.innerHTML = '';
+
+  // Clear pending text if user modifies input (cancel pre-check silently)
+  document.getElementById('pasteText').addEventListener('input', clearPending, { once: true });
+  document.getElementById('fileInput').addEventListener('change', clearPending, { once: true });
+}
+
+function clearPending() {
+  _pendingText = null;
+  const btn = document.getElementById('aiGenerateBtn');
+  btn.disabled = false;
+  btn.innerHTML = '🚀 AI 生成题目';
+  document.getElementById('aiSummary').style.display = 'none';
+}
+
+function confirmGenerate() {
+  // If user edited the pre-check text, use the edited version
+  const textarea = document.getElementById('preCheckTextarea');
+  if (textarea && textarea.style.display !== 'none') {
+    const edited = textarea.value.trim();
+    if (edited && edited.length >= 10) {
+      _pendingText = edited;
+    }
+  }
+  document.getElementById('aiGenerateBtn').disabled = false;
+  document.getElementById('aiGenerateBtn').innerHTML = '🚀 AI 生成题目';
+  aiGenerate();
+}
+
+function restoreOriginalText() {
+  const textarea = document.getElementById('preCheckTextarea');
+  if (textarea && window._preCheckOriginal) {
+    textarea.value = window._preCheckOriginal;
+    _pendingText = window._preCheckOriginal;
+    toast('已恢复原文', 'info');
+  }
+}
+
+async function doGenerate(text) {
+  const btn = document.getElementById('aiGenerateBtn');
+  const status = document.getElementById('aiStatus');
+  const panel = document.getElementById('aiProgressPanel');
+  const streamContent = document.getElementById('streamContent');
+  const summary = document.getElementById('aiSummary');
+  const streamOut = document.getElementById('streamOutput');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> AI 正在生成题目...';
+  status.innerHTML = '';
+  panel.style.display = '';
+  summary.style.display = 'none';
+  streamContent.textContent = '';
+  streamOut.style.display = 'none';
+  document.getElementById('aiProgressFill').style.width = '0%';
+  document.getElementById('aiProgressText').textContent = '连接 AI...';
+  document.getElementById('aiProgressTitle').textContent = '🤖 AI 正在生成题目...';
+  ['stageAnalyze','stageChoice','stageFill','stageShort'].forEach(id => {
+    document.getElementById(id).className = 'ai-stage';
+    if (id === 'stageAnalyze') document.getElementById(id).className = 'ai-stage active';
+  });
+
+  let kpCount = 0;
+
+  try {
+    const chunks = splitIntoChunks(text);
+    const isChunked = chunks.length > 1;
+    if (isChunked) {
+      document.getElementById('aiProgressTitle').textContent = `🤖 AI 正在生成题目...（共 ${chunks.length} 批）`;
+    }
+
+    let allNewKPs = [];
+
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const chunk = chunks[ci];
+      const chunkLabel = isChunked ? `第${ci + 1}/${chunks.length}批` : '';
+
+      let chunkKpCount = 0, chunkHasChoice = false, chunkHasFill = false, chunkHasShort = false;
+
+      let chunkKPs = [];
+      try {
+        const result = await callDeepSeekAPI(chunk, (accumulated) => {
+          const kpMatches = accumulated.match(/"id"\s*:\s*"kp_/g);
+          if (kpMatches && kpMatches.length > chunkKpCount) {
+            chunkKpCount = kpMatches.length;
+            document.getElementById('stageAnalyze').className = 'ai-stage done';
+          }
+          if (!chunkHasChoice && accumulated.includes('"choice"')) {
+            chunkHasChoice = true; document.getElementById('stageChoice').className = 'ai-stage active';
+          }
+          if (accumulated.includes('"fill_blank"') && !chunkHasFill) {
+            chunkHasFill = true; document.getElementById('stageChoice').className = 'ai-stage done';
+            document.getElementById('stageFill').className = 'ai-stage active';
+          }
+          if (accumulated.includes('"short_answer"') && !chunkHasShort) {
+            chunkHasShort = true; document.getElementById('stageFill').className = 'ai-stage done';
+            document.getElementById('stageShort').className = 'ai-stage active';
+          }
+          const overallPct = Math.round(((ci + Math.min(0.9, accumulated.length / Math.max(accumulated.length + 600, 2000))) / chunks.length) * 100);
+          document.getElementById('aiProgressFill').style.width = Math.min(95, overallPct) + '%';
+          document.getElementById('aiProgressText').textContent = chunkLabel
+            ? `${chunkLabel} · 已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`
+            : `已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`;
+          streamContent.textContent = accumulated;
+        });
+
+        chunkKPs = parseAIResult(result);
+      } catch (e) {
+        if (chunks.length === 1) throw e;
+        toast(`⚠️ 第${ci + 1}/${chunks.length}批解析失败（${e.message.slice(0, 40)}...），已跳过，建议补导该段文本`, 'error');
+        continue;
+      }
+
+      if (chunkKPs.length === 0) {
+        if (chunks.length === 1) {
+          throw new Error('AI 未能生成有效题目，请检查知识点文本格式');
+        }
+        toast(`⚠️ 第${ci + 1}/${chunks.length}批未生成有效题目，该批次内容可能被跳过`, 'error');
+      }
+      allNewKPs = allNewKPs.concat(chunkKPs);
+      kpCount += chunkKPs.length;
+      // Save partial progress so tokens aren't wasted if later chunks fail
+      if (chunkKPs.length > 0 && isChunked) {
+        assignBatches(chunkKPs);
+        proj().kps = proj().kps.concat(chunkKPs);
+        saveData(data);
+        document.getElementById('aiProgressText').textContent = `${chunkLabel} 完成，已保存（共 ${kpCount} 个知识点）...`;
+      }
+    }
+
+    document.getElementById('aiProgressFill').style.width = '100%';
+    document.getElementById('aiProgressText').textContent = '生成完成，正在解析...';
+    document.getElementById('aiProgressTitle').textContent = '✅ 题目生成完成';
+    ['stageAnalyze','stageChoice','stageFill','stageShort'].forEach(id => {
+      document.getElementById(id).className = 'ai-stage done';
+    });
+
+    if (allNewKPs.length === 0) throw new Error('AI 未能生成有效题目，请检查知识点文本格式');
+    // For chunked generation, KPs were already saved per-chunk; only save here for single-chunk
+    if (!isChunked) {
+      assignBatches(allNewKPs);
+      proj().kps = proj().kps.concat(allNewKPs);
+      saveData(data);
+    }
+
+    const displayKPs = allNewKPs.slice(0, 15);
+    const totalQ = allNewKPs.reduce((s, kp) => s + (kp.questions.choice?.length||0) + (kp.questions.fill_blank?.length||0) + (kp.questions.short_answer?.length||0), 0);
+    const batches = [...new Set(allNewKPs.map(kp => kp.batch))];
+    const batchInfo = batches.length > 1 ? `，分为第${batches[0]}-${batches[batches.length-1]}批` : `，第${batches[0] || 1}批`;
+    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 次调用 API 完成）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${BATCH_SIZE}个知识点，逐批解锁刷题</span></div><div class="ai-summary-cards">`;
+    displayKPs.forEach(kp => {
+      const cQ = kp.questions.choice?.length || 0;
+      const fQ = kp.questions.fill_blank?.length || 0;
+      const sQ = kp.questions.short_answer?.length || 0;
+      const tags = (kp.tags || []).join(' · ');
+      html += `<div class="ai-summary-card">
+        <div class="ai-summary-card-title">${escapeHtml(kp.content || tags || '(未命名)')}</div>
+        <div class="ai-summary-card-meta">
+          ${cQ > 0 ? `<span class="ai-badge-choice">选择题 ×${cQ}</span>` : ''}
+          ${fQ > 0 ? `<span class="ai-badge-fill">填空题 ×${fQ}</span>` : ''}
+          ${sQ > 0 ? `<span class="ai-badge-short">简答题 ×${sQ}</span>` : ''}
+        </div>
+        ${tags ? `<div class="ai-summary-card-tags">角度：${escapeHtml(tags)}</div>` : ''}
+      </div>`;
+    });
+    if (allNewKPs.length > 15) {
+      html += `<p style="text-align:center;color:var(--text-muted);font-size:.8rem;">...以及其他 ${allNewKPs.length - 15} 个知识点</p>`;
+    }
+    html += '</div>';
+    summary.innerHTML = html;
+    summary.style.display = '';
+    setTimeout(() => { panel.style.display = 'none'; }, 2500);
+
+    document.getElementById('pasteText').value = '';
+    document.getElementById('fileInput').value = '';
+    status.innerHTML = '';
+    renderBank();
+    renderStudy();
+    updateTopBar();
+    autoBackup();
+    toast(`导入完成！${allNewKPs.length} 个知识点已加入"${proj().name}"（已自动备份）`, 'success');
+  } catch (e) {
+    status.innerHTML = `❌ ${e.message}`;
+    status.style.color = 'var(--danger)';
+    panel.style.display = 'none';
+    summary.style.display = 'none';
+    toast('生成失败：' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🚀 AI 生成题目';
+  }
+}
+
+function manualImport() {
+  const text = document.getElementById('manualText').value.trim();
+  if (!text) { toast('请粘贴题目文本', 'error'); return; }
+  const newKPs = parseManualText(text);
+  if (newKPs.length === 0) { toast('未能识别任何题目，请检查格式', 'error'); return; }
+  assignBatches(newKPs);
+  proj().kps = proj().kps.concat(newKPs);
+  saveData(data);
+  const totalQ = newKPs.reduce((s, kp) => s + (kp.questions.choice?.length||0) + (kp.questions.fill_blank?.length||0) + (kp.questions.short_answer?.length||0), 0);
+  document.getElementById('manualText').value = '';
+  renderBank();
+  renderStudy();
+  updateTopBar();
+  autoBackup();
+  toast(`成功导入 ${totalQ} 道题目（已自动备份）`, 'success');
+}
+
+function exportData() {
+  const exportObj = { type: 'full_backup', projects: data.projects, activeProjectId: data.activeProjectId, version: '3.0', exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'quiz-all-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('全部项目已导出，请妥善保存此文件', 'success');
+}
+
+function exportCurrentProject() {
+  const p = proj();
+  if (!p || (p.kps || []).length === 0) { toast('当前项目没有知识点，无需导出', 'error'); return; }
+  const exportObj = { type: 'single_project', projectName: p.name, project: p, version: '3.0', exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = p.name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 30);
+  a.href = url; a.download = 'quiz-' + safeName + '-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('"' + p.name + '" 已导出（不含其他项目进度）', 'success');
+}
+
+// Silent auto-backup — no toast, just downloads (always full backup for safety)
+function autoBackup() {
+  try {
+    const exportObj = { type: 'full_backup', projects: data.projects, activeProjectId: data.activeProjectId, version: '3.0', exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().slice(0,16).replace(/:/g,'-');
+    a.href = url; a.download = 'quiz-autobackup-' + ts + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) { /* silent fail */ }
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function() {
+    try {
+      const imported = JSON.parse(reader.result);
+
+      // ── Single-project export ──
+      if (imported.type === 'single_project' && imported.project) {
+        const p = imported.project;
+        const pName = imported.projectName || p.name || '未命名';
+        const kpCount = (p.kps || []).length;
+        const choice = confirm(
+          '检测到单项目导出：' + pName + '（' + kpCount + ' 个知识点）\n\n' +
+          '"确定" = 作为新项目添加（保留现有项目不受影响）\n' +
+          '"取消" = 合并到当前项目 "' + proj().name + '"'
+        );
+        if (choice) {
+          // Add as new project — preserves all existing projects untouched
+          if (!p.id) p.id = uid();
+          // Ensure unique name
+          const existingNames = data.projects.map(pr => pr.name);
+          let finalName = pName;
+          let n = 1;
+          while (existingNames.includes(finalName)) { finalName = pName + ' (' + (++n) + ')'; }
+          p.name = finalName;
+          data.projects.push(p);
+          data.activeProjectId = p.id;
+          data.currentKP = null; data.currentQuestion = null;
+          saveData(data);
+          renderBank(); renderStudy(); updateTopBar();
+          toast('"' + finalName + '" 已添加为新项目', 'success');
+          return;
+        }
+        // Merge into current
+        if (!confirm('确认将 ' + kpCount + ' 个知识点合并到当前项目 "' + proj().name + '"？')) return;
+        assignBatches(p.kps || []);
+        proj().kps = proj().kps.concat(p.kps || []);
+        proj().coolingPool = [];
+        saveData(data);
+        renderBank(); renderStudy(); updateTopBar();
+        toast('已合并 ' + kpCount + ' 个知识点到 "' + proj().name + '"', 'success');
+        return;
+      }
+
+      // ── Full backup (multi-project or explicit full_backup type) ──
+      if (imported.projects && (imported.type === 'full_backup' || imported.projects.length > 1)) {
+        if (confirm('检测到 ' + imported.projects.length + ' 个项目的完整备份。\n\n"确定" = 恢复全部项目（覆盖当前数据）\n"取消" = 仅将题目合并到当前项目 "' + proj().name + '"')) {
+          data.projects = imported.projects;
+          data.activeProjectId = imported.activeProjectId || imported.projects[0].id;
+          data.currentKP = null; data.currentQuestion = null;
+          saveData(data);
+          renderBank(); renderStudy(); updateTopBar();
+          toast(imported.projects.length + ' 个项目已恢复', 'success');
+          return;
+        }
+      }
+
+      // ── Legacy / fallback: merge KPs into current project ──
+      let importKPs;
+      if (imported.projects) {
+        importKPs = imported.projects.reduce((s, p) => s.concat(p.kps || []), []);
+      } else if (imported.kps) {
+        importKPs = imported.kps;
+      } else if (imported.project && imported.project.kps) {
+        // Old single-project format without type field
+        importKPs = imported.project.kps;
+      } else {
+        throw new Error('格式不正确');
+      }
+      if (importKPs.length === 0) throw new Error('文件中没有知识点');
+      if (!confirm('确认将 ' + importKPs.length + ' 个知识点导入到当前项目 "' + proj().name + '"？')) return;
+      assignBatches(importKPs);
+      proj().kps = proj().kps.concat(importKPs);
+      proj().coolingPool = [];
+      saveData(data);
+      renderBank(); renderStudy(); updateTopBar();
+      toast('已导入 ' + importKPs.length + ' 个知识点', 'success');
+    } catch (e) {
+      toast('导入失败：' + e.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function clearAll() {
+  const p = proj();
+  if (!confirm('确定要清空项目"' + p.name + '"的所有题库数据吗？此操作不可恢复！')) return;
+  p.kps = [];
+  p.coolingPool = [];
+  p.lastKilled = null;
+  p._celebrated = false;
+  p.activeBatch = 1;
+  p.stats = { today: todayStr, count: 0, correct: 0, attempts: 0 };
+  saveData(data);
+  renderBank(); renderStudy(); updateTopBar();
+  toast('项目"' + p.name + '"的数据已清空', 'info');
+}
+
+// ──────────────────────────────────────
+// 11. CELEBRATION
+// ──────────────────────────────────────
+function showCelebration() {
+  const messages = [
+    '🎉 太棒了！你已掌握全部知识点！',
+    '🏆 恭喜！所有题目已通关！',
+    '⭐ 了不起！知识尽在掌握之中！',
+    '🚀 满分！你是记忆大师！',
+  ];
+  const msg = messages[Math.floor(Math.random() * messages.length)];
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'celebrationOverlay';
+  overlay.innerHTML = `<div class="overlay-card"><div class="overlay-emoji">🎉</div><h2>${msg}</h2><p>共掌握 ${getMasteredCount()} 个知识点</p><button class="btn btn-primary btn-lg" onclick="document.getElementById('celebrationOverlay').remove()">继续学习</button></div>`;
+  document.body.appendChild(overlay);
+  overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+  spawnConfetti();
+}
+
+function spawnConfetti() {
+  const colors = ['#4f46e5','#10b981','#f59e0b','#ef4444','#ec4899','#06b6d4','#8b5cf6'];
+  for (let i = 0; i < 80; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + '%';
+    el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    el.style.width = (6 + Math.random() * 8) + 'px';
+    el.style.height = (6 + Math.random() * 8) + 'px';
+    el.style.animationDuration = (2 + Math.random() * 3) + 's';
+    el.style.animationDelay = Math.random() * 0.5 + 's';
+    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+}
+
+// ──────────────────────────────────────
+// 12. UI HELPERS
+// ──────────────────────────────────────
+function toast(msg, type) {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 2500);
+}
+
+let undoBarTimer = null;
+function showUndoBar() {
+  const bar = document.getElementById('undoBar');
+  bar.style.display = '';
+  if (undoBarTimer) clearTimeout(undoBarTimer);
+  undoBarTimer = setTimeout(() => { bar.style.display = 'none'; proj().lastKilled = null; }, 15000);
+}
+function hideUndoBar() {
+  document.getElementById('undoBar').style.display = 'none';
+  if (undoBarTimer) clearTimeout(undoBarTimer);
+  proj().lastKilled = null;
+}
+
+function toggleStream() {
+  const streamOut = document.getElementById('streamOutput');
+  if (streamOut.style.display === 'none') {
+    streamOut.style.display = '';
+  } else {
+    streamOut.style.display = 'none';
+  }
+}
+
+function toggleReviewMode(on) {
+  proj().reviewMode = on;
+  saveData(data);
+  if (on) {
+    toast('回顾模式已开启，所有批次的知识点均可刷到', 'info');
+  } else {
+    toast('已切回正常模式，仅当前批次可刷', 'info');
+  }
+  renderStudy();
+}
+
+function setReviewInterval(days) {
+  proj().reviewIntervalDays = days;
+  saveData(data);
+  if (days === 0) {
+    toast('定期复习已关闭', 'info');
+  } else {
+    toast(`复习间隔已设为 ${days} 天`, 'info');
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+  document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+  document.getElementById('view-' + name).style.display = '';
+  if (name === 'bank') renderBank();
+  if (name === 'study') renderStudy();
+  if (name === 'settings') {
+    document.getElementById('apiKeyInput').value = settings.apiKey || '';
+    document.getElementById('modelSelect').value = settings.model || 'deepseek-chat';
+    document.getElementById('reviewModeToggle').checked = proj().reviewMode || false;
+    document.getElementById('reviewIntervalInput').value = proj().reviewIntervalDays !== undefined ? proj().reviewIntervalDays : DEFAULT_REVIEW_DAYS;
+    renderStats();
+  }
+}
+
+function renderStats() {
+  const p = proj();
+  if (!p) return;
+  const today = p.stats.today === todayStr ? p.stats.count : 0;
+  const total = p.stats.count || 0;
+  const correct = p.stats.correct || 0;
+  const attempts = p.stats.attempts || 0;
+  const acc = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+  const mastered = p.kps.filter(k => !k.hidden && k.currentLevel === 'mastered').length;
+  const totalActive = p.kps.filter(k => !k.hidden).length;
+  const active = p.kps.filter(k => !k.hidden && k.currentLevel !== 'mastered').length;
+
+  document.getElementById('statsNumbers').innerHTML = `
+    <div class="topbar-stat"><div class="num" style="font-size:1.4rem;">${today}</div><div class="lbl">今日答题</div></div>
+    <div class="topbar-stat"><div class="num" style="font-size:1.4rem;">${total}</div><div class="lbl">总计答题</div></div>
+    <div class="topbar-stat"><div class="num" style="font-size:1.4rem;">${acc}%</div><div class="lbl">总正确率</div></div>
+    <div class="topbar-stat"><div class="num" style="font-size:1.4rem;">${mastered}/${totalActive}</div><div class="lbl">已掌握/总知识点</div></div>
+    <div class="topbar-stat"><div class="num" style="font-size:1.4rem;">${active}</div><div class="lbl">待学习</div></div>
+  `;
+
+  // Top 5 weak KPs
+  const weak = p.kps.filter(k => !k.hidden && k.currentLevel !== 'mastered').sort((a, b) => b.weight - a.weight).slice(0, 5);
+  if (weak.length > 0) {
+    document.getElementById('statsWeak').innerHTML = `
+      <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px;">🔍 当前最薄弱知识点（按熟练度排序，点击可查看详情）</p>
+      ${weak.map((k, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;cursor:pointer;" onclick="viewKPQuestions('${k.id}')" title="点击查看知识点原文及所有题目">
+          <span>${i+1}. ${escapeHtml((k.content || k.tags.join('·')).slice(0, 50))}${(k.content||'').length > 50 ? '...' : ''}</span>
+          <span style="display:flex;gap:12px;color:var(--text-muted);font-size:.75rem;">
+            <span>${levelLabel(k.currentLevel)}</span>
+            <span>第${k.batch || 1}批</span>
+            <span class="${weightLabel(k).cls}">${weightLabel(k).emoji} ${weightLabel(k).text}</span>
+          </span>
+        </div>
+      `).join('')}
+    `;
+  } else if (totalActive > 0) {
+    document.getElementById('statsWeak').innerHTML = '<p style="color:var(--success);text-align:center;padding:8px;">🎉 全部知识点已掌握！</p>';
+  } else {
+    document.getElementById('statsWeak').innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:8px;">暂无数据，开始导入知识点吧</p>';
+  }
+}
+
+function saveApiKey() {
+  settings.apiKey = document.getElementById('apiKeyInput').value.trim();
+  settings.model = document.getElementById('modelSelect').value;
+  saveSettings(settings);
+  toast('API Key 已保存', 'success');
+}
+
+// ──────────────────────────────────────
+// 13. EVENT BINDINGS & INIT
+// ──────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+// File drop/upload
+const fileDrop = document.getElementById('fileDrop');
+const fileInput = document.getElementById('fileInput');
+fileDrop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length > 0) {
+    fileDrop.querySelector('p:first-of-type').textContent = '已选择：' + fileInput.files[0].name;
+  }
+});
+fileDrop.addEventListener('dragover', e => { e.preventDefault(); fileDrop.classList.add('drag-over'); });
+fileDrop.addEventListener('dragleave', () => fileDrop.classList.remove('drag-over'));
+fileDrop.addEventListener('drop', e => {
+  e.preventDefault();
+  fileDrop.classList.remove('drag-over');
+  if (e.dataTransfer.files.length > 0) {
+    fileInput.files = e.dataTransfer.files;
+    fileDrop.querySelector('p:first-of-type').textContent = '已选择：' + e.dataTransfer.files[0].name;
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === '1') { const btns = document.querySelectorAll('.option-btn'); if (btns.length >= 1) btns[0].click(); }
+  if (e.key === '2') { const btns = document.querySelectorAll('.option-btn'); if (btns.length >= 2) btns[1].click(); }
+  if (e.key === '3') { const btns = document.querySelectorAll('.option-btn'); if (btns.length >= 3) btns[2].click(); }
+  if (e.key === '4') { const btns = document.querySelectorAll('.option-btn'); if (btns.length >= 4) btns[3].click(); }
+  if (e.key === 'Enter' || e.key === ' ') {
+    const nextBtn = document.getElementById('nextBtn');
+    if (nextBtn.style.display !== 'none' && document.getElementById('postActions').style.display !== 'none') {
+      nextQuestion(); e.preventDefault();
+    }
+  }
+});
+
+// 填空题输入框回车提交
+document.getElementById('textInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitAnswer();
+  }
+});
+
+// Init
+function init() {
+  // Normalize all projects' KPs
+  (data.projects || []).forEach(project => {
+    (project.kps || []).forEach(kp => {
+      if (!kp.currentLevel || kp.currentLevel === 'choice') { /* fine */ }
+      const order = getLevelOrder(kp);
+      if (order.length === 0) { kp.currentLevel = 'mastered'; return; }
+      if (!order.includes(kp.currentLevel)) kp.currentLevel = order[0];
+      if (!kp.questions) kp.questions = { choice: [], fill_blank: [], short_answer: [] };
+      if (!kp.weight) kp.weight = 100;
+      if (kp._wasCorrectBefore === undefined) kp._wasCorrectBefore = false;
+      if (kp._peakLevel === undefined) kp._peakLevel = null;
+      if (kp.masteredAt === undefined) kp.masteredAt = (kp.currentLevel === 'mastered' ? Date.now() : null);
+      // Migrate old KP-level understandOnly → question-level
+      const _wasUnderstandOnly = kp.understandOnly === true;
+      if (kp.understandOnly !== undefined) delete kp.understandOnly;
+      if (kp.inWrongBook === undefined) kp.inWrongBook = false;
+      if (kp.wrongCycles === undefined) kp.wrongCycles = 0;
+      ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+        (kp.questions[t] || []).forEach(q => {
+          if (!q.id) q.id = uid();
+          if (q.streak === undefined) q.streak = 0;
+          if (_wasUnderstandOnly) q.understandOnly = true;
+          if (q.understandOnly === undefined) q.understandOnly = false;
+        });
+      });
+    });
+    // Ensure project has all required fields
+    if (!project.stats) project.stats = { today: todayStr, count: 0, correct: 0, attempts: 0 };
+    if (!project.coolingPool) project.coolingPool = [];
+    if (project.lastKilled === undefined) project.lastKilled = null;
+    if (project._celebrated === undefined) project._celebrated = false;
+    if (!project.activeBatch) project.activeBatch = 1;
+    if (project.reviewMode === undefined) project.reviewMode = false;
+    if (project.reviewIntervalDays === undefined) project.reviewIntervalDays = DEFAULT_REVIEW_DAYS;
+    // Ensure all KPs have batch/respawn fields, migrate old killed->hidden
+    (project.kps || []).forEach((kp, i) => {
+      if (!kp.batch) kp.batch = Math.floor(i / BATCH_SIZE) + 1;
+      if (kp.killed !== undefined && kp.hidden === undefined) kp.hidden = kp.killed;
+      if (kp.hidden === undefined) kp.hidden = false;
+      if (!kp.killedAt) kp.killedAt = null;
+      if (!kp.respawnDays) kp.respawnDays = RESPAWN_DAYS;
+      delete kp.killed;
+    });
+  });
+
+  // Set celebrated flag for active project
+  const mastered = getMasteredCount();
+  const total = getTotalActive();
+  if (total > 0 && mastered >= total) proj()._celebrated = true;
+
+  saveData(data);
+  updateTopBar();
+  renderStudy();
+  renderBank();
+
+  // Load settings into form
+  document.getElementById('apiKeyInput').value = settings.apiKey || '';
+  document.getElementById('modelSelect').value = settings.model || 'deepseek-chat';
+}
+
+init();
+</script>
+<div class="page-footer">⚠️ AI 生成的题目可能存在疏漏。如发现错题，可点答题后的「反馈」跳过该题，或在题库页重置该知识点重做。</div>
+</body>
+</html>

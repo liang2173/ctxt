@@ -13,3 +13,19 @@ labels_check.txt
 *.docx
 *.pptx
 *.png
+# PWA 图标需要进仓库
+!icon-192.png
+!icon-512.png
+
+# 构建产物（用 node build.mjs 生成，不重复提交）
+dist/
+_tmp_build/
+node_modules/
+
+# 用户答题数据备份（含个人答题记录，不提交）
+quiz-autobackup-*.json
+archive/*.json
+
+# 课程/联系资料，非项目文件
+*.pdf
+建筑学*

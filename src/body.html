@@ -1,0 +1,453 @@
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="topbar-logo">🧠 刷题助手</span>
+    <select id="projectSelect" class="project-select" onchange="switchProject(this.value)" title="切换项目"></select>
+  </div>
+  <div class="topbar-center">
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-text" id="progressText">0/0</span>
+    </div>
+    <div class="last-active" id="lastActive" style="display:none;"></div>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-stat"><div class="num" id="todayCount">0</div><div class="lbl">今日已刷</div></div>
+    <div class="topbar-stat"><div class="num" id="accuracyVal">-</div><div class="lbl">正确率</div></div>
+  </div>
+</div>
+
+<div class="app-body">
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" data-tab="study">📝 刷题</button>
+  <button class="tab-btn" data-tab="drill">🎯 练习</button>
+  <button class="tab-btn" data-tab="bank">📚 题库</button>
+  <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+</div>
+
+<!-- Study View -->
+<div id="view-study" class="view">
+  <!-- Mode tabs -->
+  <div class="mode-tabs" id="modeTabs" style="flex-wrap:wrap;gap:4px;">
+    <button class="mode-tab active" data-mode="normal" onclick="setStudyMode('normal')">全部题目</button>
+    <button class="mode-tab" data-mode="wrongbook" onclick="setStudyMode('wrongbook')">★ 错题本</button>
+    <button class="mode-tab" data-mode="understand" onclick="setStudyMode('understand')">! 仅了解</button>
+    <select id="batchSelect" onchange="switchBatch(parseInt(this.value))" style="display:none;margin-left:8px;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.8rem;background:var(--card);color:var(--text);cursor:pointer;max-width:200px;"></select>
+  </div>
+  <!-- Wrongbook sub-tabs -->
+  <div class="mode-subtabs" id="wrongbookSubtabs" style="display:none;">
+    <button class="mode-subtab active" data-sub="active" onclick="setWrongbookSub('active')">待攻克</button>
+    <button class="mode-subtab" data-sub="mastered" onclick="setWrongbookSub('mastered')">已攻克</button>
+    <button class="mode-subtab" style="margin-left:8px;font-weight:400;opacity:.7;" onclick="printWrongbook()">🖨 打印错题本</button>
+  </div>
+  <!-- Understand-only list -->
+  <div class="card" id="understandList" style="display:none;margin-bottom:16px;">
+    <p style="text-align:center;color:var(--text-muted);padding:16px;" id="understandListMsg">暂无仅了解的知识点</p>
+    <div id="understandListItems"></div>
+  </div>
+  <!-- No questions state -->
+  <div class="card" id="emptyState" style="text-align:center;">
+    <div style="font-size:3rem;margin-bottom:12px;" id="emptyIcon">📖</div>
+    <h2 style="margin-bottom:8px;" id="emptyTitle">还没有题目</h2>
+    <p style="color:var(--text-secondary);margin-bottom:8px;" id="emptyDesc">上传知识点文档或粘贴文本，让 AI 帮你生成题目</p>
+    <p style="color:var(--text-muted);font-size:.82rem;margin-bottom:12px;" id="emptyTip">💡 做题是为了记忆，不是为了做对。选对不是终点——试着在脑子里复述一遍完整的定义。</p>
+    <div id="emptySetupGuide" style="display:none;text-align:left;max-width:360px;margin:0 auto 16px;background:var(--primary-light);border-radius:8px;padding:16px;font-size:.82rem;line-height:1.8;"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary btn-lg" onclick="switchTab('bank')" id="emptyBtn">去导入题目</button>
+      <button class="btn btn-lg" onclick="switchTab('drill')" id="emptyDrillBtn" style="display:none;background:#fff;border:1px solid var(--border);">🎯 去练导入的题库</button>
+      <button class="btn btn-lg" onclick="loadSampleProject()" id="emptySampleBtn" style="background:#fff;border:1px solid var(--border);">🎁 先试试示例题库</button>
+    </div>
+  </div>
+
+  <!-- Batch summary card -->
+  <div class="card" id="batchSummary" style="display:none;text-align:center;"></div>
+
+  <!-- Question card -->
+  <div class="card" id="questionCard" style="display:none;">
+    <div class="question-meta">
+      <span class="question-type-badge" id="qBadge"></span>
+      <span class="question-level" id="qLevel"></span>
+      <div class="qp-understand-wrap" id="qpUnderstandWrap" style="display:none;">
+        <div class="qp-icon-wrap">
+          <button class="qp-understand-btn" id="qpUnderstandBtn" onclick="toggleUnderstandOnly()">!</button>
+          <span class="qp-icon-tip" id="qpUnderstandTip">标记为了解型</span>
+        </div>
+        <div class="qp-icon-wrap">
+          <button class="qp-star-btn" id="qpStarBtn" onclick="toggleWrongBook()">☆</button>
+          <span class="qp-icon-tip" id="qpStarTip">加入错题本</span>
+        </div>
+      </div>
+    </div>
+    <div class="question-tags" id="qTags"></div>
+    <div class="kp-type-progress" id="kpTypeProgress"></div>
+    <div id="qSharedNote" style="display:none;"></div>
+    <div class="question-text" id="qText"></div>
+    <div class="q-images" id="qImages" style="display:none;"></div>
+
+    <!-- Choice options -->
+    <div class="options-list" id="optionsList"></div>
+
+    <!-- Fill/Short input -->
+    <div class="input-wrap" id="textInputWrap" style="display:none;">
+      <input type="text" id="textInput" placeholder="输入答案..." autocomplete="off">
+    </div>
+    <div class="input-wrap" id="multiBlankWrap" style="display:none;">
+      <div id="multiBlankInputs"></div>
+    </div>
+    <div class="input-wrap" id="textareaInputWrap" style="display:none;">
+      <textarea id="textareaInput" placeholder="请回忆并输入相关内容..."></textarea>
+    </div>
+    <button class="btn btn-primary" id="submitBtn" style="display:none;" onclick="submitAnswer()">提交答案</button>
+    <button class="btn btn-sm btn-ghost" id="forgotBtn" style="display:none;margin-left:8px;" onclick="submitAnswer(true)">想不起来了，显示答案</button>
+
+    <!-- Feedback -->
+    <div class="feedback" id="feedback"></div>
+
+    <!-- Self-assessment for short answer -->
+    <div class="self-assess" id="selfAssess">
+      <div class="answer-compare">
+        <div class="answer-box"><div class="label">你的答案</div><div class="content" id="userAnswerDisplay"></div></div>
+        <div class="answer-box"><div class="label">标准答案</div><div class="content" id="modelAnswerDisplay"></div></div>
+      </div>
+      <p style="margin-bottom:6px;font-size:.82rem;color:var(--text-muted);">对比后，如认为自己的表述与原文意思一致，可点下方按钮标记为答对</p>
+      <div class="btn-row">
+        <button class="btn btn-sm btn-success" onclick="selfAssessClaim()">我认为答对了 ✓</button>
+        <button class="btn btn-sm btn-ghost" onclick="nextQuestion()" style="margin-left:12px;">下一题 →（默认按答错）</button>
+      </div>
+    </div>
+
+    <!-- Post-answer actions -->
+    <div class="btn-row" id="postActions" style="display:none;">
+      <button class="btn btn-lg btn-primary" id="nextBtn" onclick="nextQuestion()">下一题 →</button>
+      <button class="btn btn-ghost" onclick="killCurrent()">🔪 斩杀</button>
+    </div>
+  </div>
+
+  <!-- All done state -->
+  <div class="card" id="doneState" style="display:none;text-align:center;">
+    <div style="font-size:4rem;margin-bottom:12px;">🎉</div>
+    <h2>全部掌握！</h2>
+    <p style="color:var(--text-secondary);">所有知识点都已刷完</p>
+  </div>
+</div>
+
+<!-- Drill View（导入题库专用：原题反复刷） -->
+<div id="view-drill" class="view" style="display:none;">
+  <div class="card" id="drillListCard">
+    <h3 style="margin-bottom:6px;">🎯 题库练习</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:14px;">导入的题目在这里反复刷：原题就是原题，不晋级、不斩杀。刷完一轮可以再刷一遍，也可以只练错题。</p>
+    <div id="drillList"></div>
+  </div>
+
+  <div class="card" id="drillCard" style="display:none;">
+    <div id="drillHead" style="margin-bottom:12px;"></div>
+    <div id="drillBody"></div>
+    <div id="drillFeedback" class="feedback" style="display:none;margin-top:12px;"></div>
+    <div id="drillActions" class="btn-row" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card" id="drillDone" style="display:none;"></div>
+
+  <!-- 模拟考试：整份原题重做（计时、交卷、算总分、成绩历史） -->
+  <div class="card" id="examCard" style="display:none;">
+    <div id="examHead" style="margin-bottom:12px;"></div>
+    <div id="examBody"></div>
+    <div id="examNav" class="btn-row" style="margin-top:12px;"></div>
+    <div id="examSheet" class="exam-sheet"></div>
+  </div>
+
+  <div class="card" id="examResult" style="display:none;"></div>
+</div>
+
+<!-- Bank View -->
+<div id="view-bank" class="view" style="display:none;">
+
+  <!-- Project Management -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>📁 项目管理</h3>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <input type="text" id="newProjectName" placeholder="输入新项目名称（如：高考生物）" style="flex:1;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+      <button class="btn btn-primary btn-sm" onclick="createProjectFromInput()">+ 新建项目</button>
+    </div>
+    <div class="kp-list" id="projectList" style="max-height:260px;"></div>
+  </div>
+
+  <!-- AI Import -->
+  <div class="import-section">
+    <h3>🤖 AI 智能导入（推荐）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">上传 .docx 或 .txt 文档，AI 会自动拆解知识点并生成选择题、填空题、简答题</p>
+    <div class="file-drop" id="fileDrop">
+      <div class="icon">📁</div>
+      <p>点击上传或拖拽文件到此处</p>
+      <p style="font-size:.75rem;color:var(--text-muted);">支持 .docx / .txt</p>
+      <input type="file" id="fileInput" accept=".docx,.txt,.pdf" style="display:none;">
+    </div>
+    <div class="import-or">或者粘贴文本</div>
+    <div class="input-wrap">
+      <textarea id="pasteText" placeholder="直接粘贴知识点文本...&#10;&#10;例如：&#10;拉采尔是近代人文地理学的重要奠基人之一，他提出了...&#10;赫特纳是区域地理学派的代表人物，主张..."></textarea>
+    </div>
+    <div id="aiStatus" style="margin-bottom:12px;font-size:.85rem;"></div>
+    <!-- AI Progress Panel -->
+    <div class="ai-progress-panel" id="aiProgressPanel" style="display:none;">
+      <div class="ai-progress-header">
+        <span id="aiProgressTitle">🤖 AI 正在生成题目...</span>
+        <span class="stream-toggle" onclick="toggleStream()">查看原始输出</span>
+      </div>
+      <div class="ai-progress-bar-wrap">
+        <div class="ai-progress-bar"><div class="ai-progress-fill" id="aiProgressFill" style="width:0%"></div></div>
+        <span class="ai-progress-text" id="aiProgressText">准备中...</span>
+      </div>
+      <div class="ai-stage-indicators" id="aiStageIndicators">
+        <span class="ai-stage" id="stageAnalyze">🔍 分析知识点</span>
+        <span class="ai-stage" id="stageChoice">📝 选择题</span>
+        <span class="ai-stage" id="stageFill">✏️ 填空题</span>
+        <span class="ai-stage" id="stageShort">📄 简答题</span>
+      </div>
+      <div class="stream-output" id="streamOutput" style="max-height:180px;"><div id="streamContent"></div></div>
+    </div>
+    <!-- AI Result Summary -->
+    <div class="ai-summary" id="aiSummary" style="display:none;"></div>
+    <button class="btn btn-primary btn-lg" id="aiGenerateBtn" onclick="aiGenerate()">🚀 AI 生成题目</button>
+  </div>
+
+  <!-- AI 抽取已有题目 -->
+  <div class="import-section">
+    <h3>📥 导入已有题目（AI 只抽取，不出题）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">已经有排好版的题库（Word / PDF / 复制粘贴的文本）时用这个。AI 只负责把题目原样抽出来，程序再逐字对照原文核对，核对通过的才默认勾选。</p>
+    <div class="file-drop" id="extractFileDrop">
+      <div class="icon">📄</div>
+      <p>点击上传题库文件</p>
+      <p style="font-size:.75rem;color:var(--text-muted);">支持 .docx / .pdf / .txt</p>
+      <input type="file" id="extractFileInput" accept=".docx,.pdf,.txt" style="display:none;">
+    </div>
+    <div class="import-or">或者粘贴题目</div>
+    <div class="input-wrap">
+      <textarea id="extractText" placeholder="把题库直接粘贴到这里，排版不用整理：&#10;&#10;1、下列关于容积率的说法，正确的是（ ）&#10;A. 容积率越高越好&#10;B. 容积率等于地上建筑面积除以用地面积&#10;C. 容积率与绿地率是同一个指标&#10;D. 容积率越低开发强度越大&#10;答案：B&#10;解析：容积率反映开发强度。"></textarea>
+    </div>
+    <div id="extractStatus" style="margin-bottom:12px;font-size:.85rem;"></div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn btn-primary btn-lg" id="extractBtn" onclick="startExtract()">🔍 抽取题目</button>
+      <button class="btn btn-ghost btn-lg" id="extractStopBtn" onclick="stopExtract()" style="display:none;">⏹ 停止</button>
+      <label style="font-size:.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+        每组题数
+        <select id="extractGroupSize" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.82rem;background:var(--card);color:var(--text);">
+          <option value="10" selected>10 题</option>
+          <option value="15">15 题</option>
+          <option value="20">20 题</option>
+          <option value="30">30 题</option>
+        </select>
+      </label>
+      <label style="font-size:.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;" title="先让 AI 读一遍全文、判断每道题从哪开始，再按它给的起点切块抽取。关掉就只用规则切分（快，但遇到没见过的排版容易漏题）。">
+        <input type="checkbox" id="extractAiStructure" onchange="toggleAiStructure(this.checked)">
+        AI 先识别题目结构（推荐）
+      </label>
+      <span style="font-size:.78rem;color:var(--text-muted);">导入后是「练习组」：原题反复刷，不晋级、不斩杀</span>
+    </div>
+    <div id="extractPreview" style="display:none;margin-top:16px;"></div>
+  </div>
+
+  <!-- 标准题库 JSON 导入（不用 AI） -->
+  <div class="import-section">
+    <h3>📦 导入标准题库 JSON（不用 AI）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;">已经有现成的题目 JSON（比如学习通导出、别的工具转好的）就用这个：直接入库，答案和解析都是原文给的，不用再抽一遍。一份 JSON 变成一个练习组，可以整份重做模拟考试。</p>
+    <details style="margin-bottom:10px;">
+      <summary style="font-size:.82rem;cursor:pointer;color:var(--text-secondary);">支持的 JSON 格式（点开看）</summary>
+      <div style="font-size:.8rem;color:var(--text-muted);line-height:1.7;margin-top:6px;">
+        顶层是题目数组，或带 <code>questions</code> / <code>items</code> / <code>data</code> 字段。每道题：<br>
+        <code>no</code> 题号 · <code>type</code> 题型 · <code>score</code> 分值 · <code>body</code> 题干（字符串数组，图片写成 <code>{"img": 1}</code>）· <code>options</code> 选项 · <code>subquestions</code> 共用选项题的小题 · <code>answer</code> 答案 · <code>analysis</code> 解析 · <code>knowledge</code> 知识点<br>
+        认得的题型：单选、多选、填空、共用选项、简答、名词解释、案例分析、组合题、资料题、计算题、完型填空（含每空带一组选项的题组式完型填空）。
+      </div>
+    </details>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <label class="btn btn-sm" style="cursor:pointer;">
+        选择 JSON（可多选）
+        <input type="file" id="jsonFileInput" accept=".json,application/json" multiple style="display:none;" onchange="jsonFilesChosen(event)">
+      </label>
+      <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+        选图片（可选，可多选）
+        <input type="file" id="jsonImgInput" accept="image/*" multiple style="display:none;" onchange="jsonImagesChosen(event)">
+      </label>
+      <span style="font-size:.78rem;color:var(--text-muted);">图片按文件名 <code>imgN</code> 对上题干里的 <code>{"img": N}</code></span>
+    </div>
+    <div id="jsonStatus" style="margin-bottom:8px;font-size:.82rem;color:var(--text-secondary);"></div>
+    <div id="jsonPreview"></div>
+  </div>
+
+  <!-- Manual Import -->
+  <div class="import-section">
+    <h3>✏️ 手动添加题目</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">格式固定、量很少时用。支持格式：<code>题目|答案</code> 或 <code>题目=答案</code>，每行一题；选择题写成题干 + A/B/C/D 选项行 + <code>答案：B</code>。没写答案的题会标成"待补答案"，导入后到「练习」页反复刷。排版比较乱的话，用上面的「AI 抽取」。</p>
+    <div class="input-wrap">
+      <textarea id="manualText" placeholder="中国的首都是哪里？|北京&#10;1+1等于几？=2&#10;以下哪个是编程语言？&#10;A. Java&#10;B. 英语&#10;C. 数学&#10;D. 物理&#10;答案：A"></textarea>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="manualImport()">导入题目</button>
+      <label style="font-size:.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+        每组题数
+        <select id="manualGroupSize" style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.82rem;background:var(--card);color:var(--text);">
+          <option value="10" selected>10 题</option>
+          <option value="15">15 题</option>
+          <option value="20">20 题</option>
+          <option value="30">30 题</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- Knowledge Point List -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 id="kpListTitle">知识点列表</h3>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm btn-ghost" onclick="exportCurrentProject()">导出本项目</button>
+        <button class="btn btn-sm btn-ghost" onclick="exportData()">导出全部</button>
+        <button class="btn btn-sm btn-danger" onclick="clearAll()">清空全部</button>
+      </div>
+    </div>
+    <div class="kp-list" id="kpList">
+      <p style="text-align:center;color:var(--text-muted);padding:24px;">暂无知识点</p>
+    </div>
+  </div>
+</div>
+
+<!-- Settings View -->
+<div id="view-settings" class="view" style="display:none;">
+  <!-- Stats Panel -->
+  <div class="card" id="statsPanel">
+    <h3 style="margin-bottom:16px;">📊 学习统计</h3>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;" id="statsNumbers"></div>
+    <div style="background:var(--bg);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:8px;" id="statsWeak"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:16px;">AI 接口设置</h3>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">API Key</div>
+        <div class="setting-desc">Key 只存在你的浏览器本地，不会上传到任何服务器。不同平台的 Key 不通用，Key 要和下面的「接口地址」配套</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="password" id="apiKeyInput" placeholder="粘贴你的 API Key" autocomplete="off" style="width:240px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+        <button class="btn btn-sm" id="keyVisBtn" onclick="toggleKeyVisible()" title="显示 / 隐藏 Key">👁</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">接口地址</div>
+        <div class="setting-desc">默认 DeepSeek 官方。用学校开物AI 就选「湖南师大 开物AI」；也可以直接粘贴平台给的地址</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <select id="basePreset" onchange="applyBasePreset(this.value)" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;">
+          <option value="deepseek">DeepSeek 官方</option>
+          <option value="hunnu">湖南师大 开物AI</option>
+          <option value="custom">自定义</option>
+        </select>
+        <input type="text" id="baseUrlInput" placeholder="https://api.deepseek.com" spellcheck="false" style="width:260px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">文字模型</div>
+        <div class="setting-desc">出题、抽取题目都用它。模型名必须和平台一致，不确定就点下面的「测试连接并拉取模型」，再点右边的 ▼ 选</div>
+      </div>
+      <div class="model-pick">
+        <input type="text" id="modelInput" placeholder="deepseek-chat" spellcheck="false" style="width:200px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+        <button type="button" class="model-arrow" id="modelArrow" onclick="toggleModelMenu('model')" title="从已拉取的模型里选">▼</button>
+        <div class="model-menu" id="modelMenu" style="display:none;"></div>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">图片模型</div>
+        <div class="setting-desc">带图片的题目用它，必须是能看图的模型</div>
+      </div>
+      <div class="model-pick">
+        <input type="text" id="visionModelInput" placeholder="deepseek-flash" spellcheck="false" style="width:200px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">
+        <button type="button" class="model-arrow" id="visionArrow" onclick="toggleModelMenu('vision')" title="从已拉取的模型里选">▼</button>
+        <div class="model-menu" id="visionMenu" style="display:none;"></div>
+      </div>
+    </div>
+    <div class="setting-row" style="border-bottom:none;">
+      <div>
+        <div class="setting-label">保存与测试</div>
+        <div class="setting-desc" id="connStatus">先保存，再点「测试连接并拉取模型」确认 Key 和地址能通</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn btn-sm" onclick="saveApiKey()">保存</button>
+        <button class="btn btn-sm" id="speedTestBtn" onclick="runSpeedTest()">⏱ 测一下速度</button>
+        <button class="btn btn-sm btn-primary" id="testConnBtn" onclick="testConnection()">🔌 测试连接并拉取模型</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:16px;">学习设置</h3>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">回顾已完成批次</div>
+        <div class="setting-desc">开启后，已掌握的批次也会出现在刷题中，方便考前全面复习</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="reviewModeToggle" onchange="toggleReviewMode(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">基础复习间隔（天）</div>
+        <div class="setting-desc">新知识点掌握后的第一次复习间隔。之后每条按自己的表现延长：复习通过 ×1.8，没通过减半，最长 60 天；0 = 关闭自动复习</div>
+      </div>
+      <input type="number" id="reviewIntervalInput" value="2" min="0" max="30" style="width:70px;padding:6px 10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;text-align:center;outline:none;" onchange="setReviewInterval(parseInt(this.value)||0)">
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">每批知识点数量</div>
+        <div class="setting-desc">只影响之后新导入题目的分组，已有分组不变。手机上建议 5 个一批，桌面上 10 个正好</div>
+      </div>
+      <select id="batchSizeSelect" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;" onchange="setBatchSize(parseInt(this.value)||10)">
+        <option value="5">5 个 / 批</option>
+        <option value="10">10 个 / 批</option>
+        <option value="20">20 个 / 批</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">每批完成自动导出进度卡</div>
+        <div class="setting-desc">只含进度、不含题目，通常几十 KB；用于在电脑和平板之间搬运进度，合并时不会互相覆盖</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="autoProgressCardToggle" onchange="setAutoProgressCard(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:16px;">数据管理</h3>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="exportCurrentProject()">导出当前项目 (JSON)</button>
+      <button class="btn btn-ghost" onclick="exportData()">导出全部项目 (JSON)</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('importFileInput').click()">导入题库 (JSON)</button>
+      <button class="btn btn-ghost" onclick="exportProgressCard(false)">导出进度卡（仅进度）</button>
+      <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="importData(event)">
+      <button class="btn btn-danger" onclick="clearAll()">清空所有数据</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Undo kill bar -->
+<div class="undo-bar" id="undoBar" style="display:none;">
+  <span>🔪 已斩杀</span>
+  <button class="btn btn-sm" style="background:#fff;color:var(--text);" onclick="undoKill()">↩ 撤销</button>
+</div>
+

@@ -1,0 +1,10 @@
+{
+  "name": "ai-zhiji-quiz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "把课程资料变成可刷的题：AI 出题 + 多级递进记忆，单文件、零后端、可离线。",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/run-tests.mjs"
+  }
+}

@@ -15,10 +15,15 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 - **✏️ Multi-Blank Fill** — Multiple blanks in one question, each with its own input field and independent grading
 - **📊 Learning Stats** — Dashboard showing daily/total answers, accuracy, mastery progress, and weakest knowledge points
 - **📥 Auto-Backup** — Automatic `.json` backup download on every import; never lose data to a browser cache clear
+- **📝 Mock Exam** — Answer a full paper in original order with a timer, question-number answer sheet, and one-shot grading; objective items are auto-graded and subjective items use a four-tier self-assessment (all correct / mostly correct / partial / blank)
+- **📥 Standard Question Bank JSON Import** — Import question structures exported from Chaoxing-style platforms; item counts stay identical to the source file, nothing is split or rewritten
+- **🧩 Grouped Cloze** — One option set per blank; the whole group counts as one question and is scored by the number of blanks answered correctly
+- **🪜 Sub-question Splitting** — Numbered prompts such as (1) (2) (3) inside a stem become separate cards, each with its own answer box while the question keeps a single total score
+- **📱 Mobile Ready** — Verified at 390px width with no horizontal overflow; buttons no longer squeeze and the exam header stays on one line
 
 ## 🚀 Quick Start
 
-1. Download `app.html`
+1. Download `index.html` (or visit https://liang2173.github.io/ctxt/)
 2. Open in browser (Chrome/Edge recommended)
 3. Go to Settings → enter your [DeepSeek API Key](https://platform.deepseek.com/)
 4. Switch to Bank → upload a knowledge-point document or paste text
@@ -56,6 +61,21 @@ Three methods:
 - All data stored locally in browser LocalStorage
 - Automatic `.json` backup download on every AI import
 - Manual export/import with multi-project detection (restore all or merge)
+
+### Mock Exam
+
+1. Click "📝 Mock Exam" on the practice list — answer from question 1 to the last one in original order
+2. The header shows progress and elapsed time; the answer sheet at the bottom jumps to any question
+3. Objective items are graded automatically; subjective items use a four-tier self-assessment (100% / 75% / 40% / 0%) or a manually entered score
+4. The result page shows your answer and the reference answer for every question, with subjective answers split by sub-question
+
+### Importing Standard Question Bank JSON
+
+Question structures exported from Chaoxing-style platforms can be converted into standard JSON (field notes are shown in the "JSON Import" panel on the Bank page):
+
+- Shared-option questions (one option set, several sub-items) count as a single question
+- Grouped cloze (one option set per blank) also counts as a single question and is scored per blank
+- Numbered sub-questions in a subjective item become independent cards, one answer box each
 
 ## 🛠 Tech Stack
 
