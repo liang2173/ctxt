@@ -150,10 +150,12 @@ function applyBasePreset(id) {
   const p = API_PRESETS.find(x => x.id === id);
   const input = document.getElementById('baseUrlInput');
   if (p && p.base && input) input.value = p.base;
+  const mi = document.getElementById('modelInput');
+  if (p && p.model && mi) mi.value = p.model;
   const st = document.getElementById('connStatus');
   if (st) {
-    st.innerHTML = id === 'hunnu'
-      ? '开物AI 的模型名和官方不一样：填好 Key 后点「测试连接并拉取模型」，再点模型框右边的 ▼ 选一个'
+    st.innerHTML = p && p.model
+      ? `已切换为 ${escapeHtml(p.label)}，顺手填了常用模型名「${escapeHtml(p.model)}」。不同平台构建的 Key 不通用，记得把 Key 也换掉，再点「保存」`
       : '换好接口地址后记得点「保存」';
   }
 }
@@ -285,6 +287,28 @@ async function runSpeedTest() {
   toast('测速完成', r2.ok ? 'success' : 'error');
 }
 
+// 有些平台（智谱、阿里云百炼等）不提供 /models 接口，用一次 1 token 的对话确认 Key 和地址是否真的能用
+async function pingChatOnce() {
+  const key = (settings.apiKey || '').trim();
+  if (!key) throw new Error('请先在「设置」页填写 API Key');
+  const url = chatCompletionsUrl();
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+    body: JSON.stringify({
+      model: settings.model || 'deepseek-chat',
+      messages: [{ role: 'user', content: 'ping' }],
+      max_tokens: 1,
+      stream: false
+    })
+  });
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => '');
+    throw new Error(describeApiError(resp.status, txt, url));
+  }
+  return true;
+}
+
 // 用当前 Key + 接口地址去拉一次模型列表：能拉通就说明 Key 和地址都对
 async function testConnection() {
   saveApiKey(true);
@@ -312,6 +336,19 @@ async function testConnection() {
     toast(models.length ? '连接成功' : '连接成功但无模型列表', models.length ? 'success' : 'error');
   } catch (e) {
     const msg = String((e && e.message) || e);
+    // 有的平台压根没有 /models 接口（智谱、阿里云百炼），404 不代表 Key 不行
+    if (/API 请求失败 \((404|405)\)/.test(msg)) {
+      try {
+        await pingChatOnce();
+        if (st) st.innerHTML = '✅ 连接成功（这个平台不提供模型列表接口，已用一次极短对话验证 Key 可用）。模型名按平台官方文档填，点「保存」即可';
+        toast('连接成功', 'success');
+      } catch (e2) {
+        const m2 = String((e2 && e2.message) || e2);
+        if (st) st.innerHTML = '❌ ' + escapeHtml(m2).replace(/\n/g, '<br>');
+        toast('连接失败', 'error');
+      }
+      return;
+    }
     if (st) st.innerHTML = '❌ ' + escapeHtml(msg).replace(/\n/g, '<br>');
     toast('连接失败', 'error');
   } finally {

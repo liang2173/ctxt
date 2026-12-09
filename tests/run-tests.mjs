@@ -522,18 +522,25 @@ test('没填接口地址时默认走 DeepSeek 官方', () => {
   assert.equal(normalizeBaseUrl('   '), 'https://api.deepseek.com');
 });
 
-test('学校开物AI 的地址原样保留', () => {
-  assert.equal(normalizeBaseUrl('https://deepseek.hunnu.edu.cn/svc/v1'), 'https://deepseek.hunnu.edu.cn/svc/v1');
+test('第三方平台（智谱）的地址原样保留', () => {
+  assert.equal(normalizeBaseUrl('https://open.bigmodel.cn/api/paas/v4'), 'https://open.bigmodel.cn/api/paas/v4');
   assert.equal(chatCompletionsUrl(), 'https://api.deepseek.com/chat/completions');
-  ctx.settings.baseUrl = 'https://deepseek.hunnu.edu.cn/svc/v1';
-  assert.equal(chatCompletionsUrl(), 'https://deepseek.hunnu.edu.cn/svc/v1/chat/completions');
+  ctx.settings.baseUrl = 'https://open.bigmodel.cn/api/paas/v4';
+  assert.equal(chatCompletionsUrl(), 'https://open.bigmodel.cn/api/paas/v4/chat/completions');
+  ctx.settings.baseUrl = '';
+});
+
+test('豆包（火山方舟）的 /api/v3 地址拼接正确', () => {
+  assert.equal(normalizeBaseUrl('https://ark.cn-beijing.volces.com/api/v3'), 'https://ark.cn-beijing.volces.com/api/v3');
+  ctx.settings.baseUrl = 'https://ark.cn-beijing.volces.com/api/v3';
+  assert.equal(chatCompletionsUrl(), 'https://ark.cn-beijing.volces.com/api/v3/chat/completions');
   ctx.settings.baseUrl = '';
 });
 
 test('粘贴成完整端点、结尾带斜杠、漏了协议都能归一', () => {
   assert.equal(normalizeBaseUrl('https://api.deepseek.com/v1/chat/completions'), 'https://api.deepseek.com/v1');
-  assert.equal(normalizeBaseUrl('https://deepseek.hunnu.edu.cn/svc/v1/'), 'https://deepseek.hunnu.edu.cn/svc/v1');
-  assert.equal(normalizeBaseUrl('deepseek.hunnu.edu.cn/svc/v1'), 'https://deepseek.hunnu.edu.cn/svc/v1');
+  assert.equal(normalizeBaseUrl('https://dashscope.aliyuncs.com/compatible-mode/v1/'), 'https://dashscope.aliyuncs.com/compatible-mode/v1');
+  assert.equal(normalizeBaseUrl('dashscope.aliyuncs.com/compatible-mode/v1'), 'https://dashscope.aliyuncs.com/compatible-mode/v1');
   assert.equal(normalizeBaseUrl(' https://api.deepseek.com /v1 '), 'https://api.deepseek.com/v1');
 });
 

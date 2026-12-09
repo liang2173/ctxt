@@ -17,7 +17,7 @@ function renderEmptyState() {
 
   if (!hasKey || !hasProjects) {
     let steps = [];
-    if (!hasKey) steps.push('<b>设置 API Key</b>：在「设置」页填入 API Key（DeepSeek 官方或学校开物AI 都可以）<br><span style="font-size:.75rem;opacity:.7;">官方 Key 前往 platform.deepseek.com 获取</span>');
+    if (!hasKey) steps.push('<b>设置 API Key</b>：在「设置」页填入 API Key（DeepSeek、智谱 GLM、阿里云百炼等任意 OpenAI 兼容平台都可以，Key 要和接口地址配套）<br><span style="font-size:.75rem;opacity:.7;">DeepSeek 官方 Key 前往 platform.deepseek.com 获取</span>');
     if (!hasProjects) steps.push('<b>创建项目</b>：在「题库」页点击「新建项目」，输入名称如"高考地理"');
     steps.push('<b>导入知识点</b>：上传文档或粘贴文本，点击「AI 生成题目」');
     guide.innerHTML = steps.map((s, i) => '<div style="margin-bottom:6px;">' + (i + 1) + '、' + s + '</div>').join('');

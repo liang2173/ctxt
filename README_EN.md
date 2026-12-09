@@ -25,10 +25,12 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 
 1. Download `index.html` (or visit https://liang2173.github.io/ctxt/)
 2. Open in browser (Chrome/Edge recommended)
-3. Go to Settings → enter your [DeepSeek API Key](https://platform.deepseek.com/)
+3. Go to Settings → enter your API Key (defaults to [DeepSeek](https://platform.deepseek.com/); you can also pick Zhipu GLM or Alibaba Cloud DashScope — the key must match the endpoint)
 4. Switch to Bank → upload a knowledge-point document or paste text
 5. Click "AI Generate" → wait for completion
 6. Switch to Study → start practicing
+
+> Any OpenAI-compatible platform works: use the platform's base URL (usually `/v1`, `/api/v3` for Doubao) and the model name from its docs. Some platforms (Zhipu, DashScope and others) do not expose `/models`, so "Test connection" falls back to a single minimal chat request to verify the key.
 
 ## 🧪 The Science
 
@@ -76,6 +78,23 @@ Question structures exported from Chaoxing-style platforms can be converted into
 - Shared-option questions (one option set, several sub-items) count as a single question
 - Grouped cloze (one option set per blank) also counts as a single question and is scored per blank
 - Numbered sub-questions in a subjective item become independent cards, one answer box each
+
+### Supported AI Platforms
+
+Any OpenAI-compatible platform works — just set the base URL, model name and key. The preset list fills the address and a common model for you:
+
+| Platform | Base URL | Common model |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` |
+| Doubao (Volcengine Ark) | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-pro-260915` (use the Model ID from the console) |
+| Zhipu GLM | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
+| Alibaba Cloud DashScope | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| StepFun | `https://api.stepfun.com/v1` | `step-3.5-flash` |
+| Kimi (Moonshot) | `https://api.moonshot.cn/v1` | `kimi-k2.6` |
+| MiniMax | `https://api.minimax.cn/v1` | `MiniMax-M3` |
+| Xiaomi MiMo | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-flash` |
+
+Model names change over time — if you get a "model not found" error, copy the latest name from the platform docs. For Doubao the `model` field takes the Model ID from the console. Image questions use the separate "vision model" field, which also needs a name supported by the new platform.
 
 ## 🛠 Tech Stack
 

@@ -341,12 +341,18 @@
     <div class="setting-row">
       <div>
         <div class="setting-label">接口地址</div>
-        <div class="setting-desc">默认 DeepSeek 官方。用学校开物AI 就选「湖南师大 开物AI」；也可以直接粘贴平台给的地址</div>
+        <div class="setting-desc">默认 DeepSeek 官方。也可以换成任意 OpenAI 兼容平台（豆包、智谱 GLM、阿里云百炼、阶跃星辰、Kimi、MiniMax、小米 MiMo 等），选好预设或直接粘贴平台给的地址；Key 要和地址配套</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
         <select id="basePreset" onchange="applyBasePreset(this.value)" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;">
           <option value="deepseek">DeepSeek 官方</option>
-          <option value="hunnu">湖南师大 开物AI</option>
+          <option value="doubao">豆包（火山方舟）</option>
+          <option value="zhipu">智谱 GLM</option>
+          <option value="dashscope">阿里云百炼（通义千问）</option>
+          <option value="stepfun">阶跃星辰</option>
+          <option value="kimi">Kimi（月之暗面）</option>
+          <option value="minimax">MiniMax</option>
+          <option value="mimo">小米 MiMo</option>
           <option value="custom">自定义</option>
         </select>
         <input type="text" id="baseUrlInput" placeholder="https://api.deepseek.com" spellcheck="false" style="width:260px;padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;outline:none;">

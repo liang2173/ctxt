@@ -151,8 +151,14 @@ const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。
 // ──────────────────────────────────────
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const API_PRESETS = [
-  { id: 'deepseek', label: 'DeepSeek 官方', base: 'https://api.deepseek.com' },
-  { id: 'hunnu', label: '湖南师大 开物AI', base: 'https://deepseek.hunnu.edu.cn/svc/v1' },
+  { id: 'deepseek', label: 'DeepSeek 官方', base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  { id: 'doubao', label: '豆包（火山方舟）', base: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seed-2-1-pro-260915' },
+  { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+  { id: 'dashscope', label: '阿里云百炼（通义千问）', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  { id: 'stepfun', label: '阶跃星辰', base: 'https://api.stepfun.com/v1', model: 'step-3.5-flash' },
+  { id: 'kimi', label: 'Kimi（月之暗面）', base: 'https://api.moonshot.cn/v1', model: 'kimi-k2.6' },
+  { id: 'minimax', label: 'MiniMax', base: 'https://api.minimax.cn/v1', model: 'MiniMax-M3' },
+  { id: 'mimo', label: '小米 MiMo', base: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.6-flash' },
   { id: 'custom', label: '自定义', base: '' }
 ];
 

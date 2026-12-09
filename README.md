@@ -25,10 +25,12 @@
 
 1. 下载 `index.html`或者访问 https://liang2173.github.io/ctxt/
 2. 用浏览器打开（Chrome/Edge 推荐）
-3. 进入「设置」页，填入 [DeepSeek API Key](https://platform.deepseek.com/)
+3. 进入「设置」页，填入 API Key（默认填 [DeepSeek 官方](https://platform.deepseek.com/) Key；也可在「接口地址」里选智谱 GLM 或阿里云百炼，Key 要和地址配套）
 4. 切换到「题库」页，上传知识点文档或粘贴文本
 5. 点「AI 生成题目」，等待生成完成
 6. 切换到「刷题」页开始学习
+
+> 任何 OpenAI 兼容平台都能接：接口地址填平台的基地址（多数是 `/v1`，豆包是 `/api/v3`），模型名按平台文档填。部分平台（智谱、百炼等）不提供 `/models` 列表，点「测试连接」时程序会自动改用一次极短对话来验证 Key。
 
 ## 📖 使用说明
 
@@ -73,6 +75,23 @@
 - 共用选项题（一段选项、多道小题）整组算一道题
 - 题组式完型填空（每空一组选项）同样整组算一道题，按答对空数给分
 - 主观题的（1）（2）（3）小问自动拆成独立卡片，一问一个作答框
+
+### 支持的 AI 平台
+
+只要兼容 OpenAI 协议，填「接口地址 + 模型名 + Key」就能用。内置了这几家的预设，切换后会自动填地址和模型名：
+
+| 平台 | 接口地址 | 常用模型 |
+| --- | --- | --- |
+| DeepSeek 官方 | `https://api.deepseek.com` | `deepseek-chat` |
+| 豆包（火山方舟） | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-pro-260915`（填控制台里的 Model ID） |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
+| 阿里云百炼（通义千问） | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| 阶跃星辰 | `https://api.stepfun.com/v1` | `step-3.5-flash` |
+| Kimi（月之暗面） | `https://api.moonshot.cn/v1` | `kimi-k2.6` |
+| MiniMax | `https://api.minimax.cn/v1` | `MiniMax-M3` |
+| 小米 MiMo | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-flash` |
+
+模型名会随平台更新，若提示「模型不存在」，到平台文档查最新名字填进去即可；豆包的 `model` 要填控制台里的 Model ID（`ep-` 开头的推理接入点也能填）。带图题会走「图片模型」，换平台后这里也要填对方的视觉模型名。
 
 ## 🛠 技术栈
 
