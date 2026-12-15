@@ -41,6 +41,7 @@ function drillGroupStats(kp) {
 function renderDrillList() {
   const box = document.getElementById('drillList');
   if (!box) return;
+  renderPaperHist();
   const groups = drillGroups();
   if (groups.length === 0) {
     box.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:24px;">还没有练习组。<br>到「题库」页用「📥 导入已有题目」导入后，这里就会出现。</p>`;
@@ -274,12 +275,14 @@ function showDrillCard() {
   document.getElementById('drillListCard').style.display = 'none';
   document.getElementById('drillDone').style.display = 'none';
   document.getElementById('drillCard').style.display = '';
+  paperHistShow(false);
 }
 
 function showDrillDone() {
   document.getElementById('drillListCard').style.display = 'none';
   document.getElementById('drillCard').style.display = 'none';
   document.getElementById('drillDone').style.display = '';
+  paperHistShow(false);
 }
 
 function drillKp() {

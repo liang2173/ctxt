@@ -622,8 +622,10 @@ function examScoreQuestion(q, ans) {
     const answerContent = normOptionText(q.answer);
     let correctIdx = opts.findIndex(o => o === answerContent);
     if (correctIdx === -1) correctIdx = letters.indexOf(String(q.answer || '').trim().charAt(0).toUpperCase());
-    const pickedIdx = letters.indexOf((a.picked || [])[0] || '');
-    const ok = correctIdx >= 0 && pickedIdx === correctIdx;
+    // 没选就是没选：不能拿 '' 去 indexOf，否则会被当成 A
+    const pickedLetter = String((a.picked || [])[0] || '').trim();
+    const pickedIdx = pickedLetter ? letters.indexOf(pickedLetter) : -1;
+    const ok = correctIdx >= 0 && pickedIdx >= 0 && pickedIdx === correctIdx;
     out.tier = ok ? 'full' : 'wrong';
     out.earned = ok ? full : 0;
     out.correctIdx = correctIdx;
@@ -707,8 +709,16 @@ function examAnswerText(q, a) {
   return String(ans.text || '').trim() || '未作答';
 }
 
+// 某一道题属于哪个练习组。单组考试整卷同一个组；随机卷每道题各回各家
+function examKpOf(item) {
+  const st = examState;
+  if (!st) return null;
+  const id = (item && item.kpId) || st.kpId;
+  return proj().kps.find(k => k.id === id) || null;
+}
+
 function examKp() {
-  return examState ? proj().kps.find(k => k.id === examState.kpId) : null;
+  return examKpOf(examState && examState.list[examState.idx]);
 }
 
 function startExam(kpId) {
@@ -737,6 +747,7 @@ function showExamCard() {
   document.getElementById('drillDone').style.display = 'none';
   document.getElementById('examResult').style.display = 'none';
   document.getElementById('examCard').style.display = '';
+  paperHistShow(false);
 }
 
 function showExamResultCard() {
@@ -745,6 +756,7 @@ function showExamResultCard() {
   document.getElementById('drillDone').style.display = 'none';
   document.getElementById('examCard').style.display = 'none';
   document.getElementById('examResult').style.display = '';
+  paperHistShow(false);
 }
 
 function exitExam() {
@@ -754,6 +766,7 @@ function exitExam() {
   document.getElementById('examResult').style.display = 'none';
   document.getElementById('drillListCard').style.display = '';
   renderDrillList();
+  renderPaperHist();
 }
 
 function examFmtTime(sec) {
@@ -763,31 +776,48 @@ function examFmtTime(sec) {
   return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
 }
 
+// 计时：不限时正着数；设了总时长就倒数，到点自动交卷
+function examTimerText() {
+  const st = examState;
+  if (!st) return '00:00';
+  const elapsed = (Date.now() - st.startedAt) / 1000;
+  if (st.limitMs > 0) return '剩余 ' + examFmtTime(Math.max(0, Math.ceil(st.limitMs / 1000 - elapsed)));
+  return examFmtTime(elapsed);
+}
+
 function examTick() {
   const st = examState;
   if (!st || st.submitted) return;
   const el = document.getElementById('examTimer');
-  if (el) el.textContent = examFmtTime((Date.now() - st.startedAt) / 1000);
+  if (el) el.textContent = examTimerText();
+  if (st.limitMs > 0 && Date.now() - st.startedAt >= st.limitMs) {
+    toast('时间到，自动交卷', 'info');
+    examSubmit(true);
+  }
 }
 
 function renderExamQuestion() {
   const st = examState;
+  if (!st) { exitExam(); return; }
   const kp = examKp();
-  if (!st || !kp) { exitExam(); return; }
   const cur = st.list[st.idx];
+  const view = cur.view || cur.q;
   const q = cur.q;
   const answered = st.list.filter(x => !examAnswerEmpty(st.answers[x.q.id], x.q)).length;
+  const headName = st.paper
+    ? '🎲 随机卷'
+    : escapeHtml((kp && kp.content) || '练习组');
 
   document.getElementById('examHead').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:.82rem;color:var(--text-secondary);">
-        <strong class="exam-kp-name">${escapeHtml(kp.content || '练习组')}</strong><span class="exam-kp-sep"> · </span>第 ${st.idx + 1}/${st.list.length} 题<span class="exam-answered"> · 已答 ${answered}/${st.list.length}</span>
-        · ⏱ <span id="examTimer">${examFmtTime((Date.now() - st.startedAt) / 1000)}</span>
+        <strong class="exam-kp-name">${headName}</strong><span class="exam-kp-sep"> · </span>第 ${st.idx + 1}/${st.list.length} 题<span class="exam-answered"> · 已答 ${answered}/${st.list.length}</span>
+        · ⏱ <span id="examTimer">${examTimerText()}</span>
       </div>
       <button class="btn btn-sm btn-ghost" onclick="exitExam()">退出（不交卷）</button>
     </div>`;
 
-  document.getElementById('examBody').innerHTML = questionBodyHtml(q, { ns: 'exam', mode: 'exam', kp });
+  document.getElementById('examBody').innerHTML = questionBodyHtml(view, { ns: 'exam', mode: 'exam', kp });
   examRestoreAnswer();
 
   const last = st.idx >= st.list.length - 1;
@@ -940,8 +970,8 @@ function examNext() { const st = examState; if (st) examJump(st.idx + 1); }
 
 function examSubmit(force) {
   const st = examState;
+  if (!st || st.submitted) return;
   const kp = examKp();
-  if (!st || !kp || st.submitted) return;
   examSaveInput();
   const blank = st.list.filter(x => examAnswerEmpty(st.answers[x.q.id], x.q)).length;
   if (!force && blank > 0) {
@@ -951,11 +981,12 @@ function examSubmit(force) {
   st.submitted = true;
 
   const rows = st.list.map(x => {
-    const q = x.q;
-    const a = st.answers[q.id] || examBlankAnswer(q);
-    const sc = examScoreQuestion(q, a);
-    return { q, a, sc, selfTier: null };
+    const view = x.view || x.q;
+    const a = st.answers[x.q.id] || examBlankAnswer(view);
+    const sc = examScoreQuestion(view, a);
+    return { q: x.q, view: x.view || null, kpId: x.kpId || st.kpId, a, sc, selfTier: null };
   });
+  // 记账写回原题（随机卷用的是选项乱序的副本，不能记到副本上）
   rows.forEach(r => { if (r.sc.auto) masteryRecord(r.q, r.sc.tier); });
 
   st.result = {
@@ -965,7 +996,8 @@ function examSubmit(force) {
     totalFull: rows.reduce((s, r) => s + r.sc.full, 0),
     selfPending: rows.filter(r => !r.sc.auto).length
   };
-  pushExamHistory(kp, st.result);
+  if (st.paper) paperSaveResult(st.paper, st.result);
+  else if (kp) pushExamHistory(kp, st.result);
   saveData(data);
   updateTopBar();
   showExamResultCard();
@@ -996,8 +1028,10 @@ function pushExamHistory(kp, res) {
 
 function syncExamHistory() {
   const st = examState;
+  if (!st || !st.result) return;
+  if (st.paper) { paperSaveResult(st.paper, st.result); return; }
   const kp = examKp();
-  if (!st || !kp || !st.result || !Array.isArray(kp.examHistory) || !kp.examHistory.length) return;
+  if (!kp || !Array.isArray(kp.examHistory) || !kp.examHistory.length) return;
   const last = kp.examHistory[kp.examHistory.length - 1];
   last.score = examResultScore(st.result);
   last.selfPending = st.result.rows.filter(r => !r.sc.auto && !r.selfTier).length;
@@ -1007,15 +1041,21 @@ function renderExamResult() {
   const st = examState;
   const kp = examKp();
   const box = document.getElementById('examResult');
-  if (!st || !kp || !st.result || !box) return;
+  if (!st || !st.result || !box) return;
+  const isPaper = !!st.paper;
   const res = st.result;
   const score = examResultScore(res);
   const autoRows = res.rows.filter(r => r.sc.auto);
   const autoRight = autoRows.filter(r => r.sc.tier === 'full').length;
   const pending = res.rows.filter(r => !r.sc.auto && !r.selfTier).length;
+  const badCount = res.rows.filter(r => {
+    const t = r.selfTier || (r.sc && r.sc.tier);
+    return t === 'wrong' || t === 'partial';
+  }).length;
 
   const rowsHtml = res.rows.map((r, i) => {
-    const q = r.q;
+    const q = r.view || r.q;   // 随机卷的选项可能乱序过，展示按实际给你的那份
+    const rkp = examKpOf(r) || kp;
     const typeLabel = questionTypeLabel(q.type, q);
     const mine = examAnswerText(q, r.a);
     const right = q.type === 'choice' && isClozeGroup(q)
@@ -1047,7 +1087,7 @@ function renderExamResult() {
         <span style="font-size:.8rem;color:var(--text-muted);">第 ${i + 1} 题${q.num ? ' · 原题号 ' + escapeHtml(q.num) : ''}</span>
         ${scoreLine}
       </div>
-      ${(q.type === 'short_answer' && q.parts && q.parts.length) ? stemPartsHtml(q, questionImagesHtml(q, kp)) : `<div class="question-text">${escapeHtml(q.text)}</div>${questionImagesHtml(q, kp)}`}
+      ${(q.type === 'short_answer' && q.parts && q.parts.length) ? stemPartsHtml(q, questionImagesHtml(q, rkp)) : `<div class="question-text">${escapeHtml(q.text)}</div>${questionImagesHtml(q, rkp)}`}
       <div class="exam-ans"><span class="exam-ans-label">我的作答</span>${escapeHtml(mine)}</div>
       <div class="exam-ans"><span class="exam-ans-label">参考答案</span>${rightHtml}</div>
       ${r.sc.note ? `<div style="font-size:.8rem;color:var(--text-muted);">${escapeHtml(r.sc.note)}</div>` : ''}
@@ -1057,7 +1097,7 @@ function renderExamResult() {
     </div>`;
   }).join('');
 
-  const hist = (kp.examHistory || []).slice(-10).reverse().map(h => {
+  const hist = (!isPaper && kp ? (kp.examHistory || []) : []).slice(-10).reverse().map(h => {
     const d = new Date(h.at);
     const when = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     return `<div class="exam-hist-row">
@@ -1071,7 +1111,7 @@ function renderExamResult() {
   box.innerHTML = `
     <h3 style="margin-bottom:6px;">📝 交卷完成</h3>
     <p style="color:var(--text-secondary);font-size:.9rem;margin-bottom:10px;">
-      ${escapeHtml(kp.content || '练习组')} · 共 ${res.rows.length} 题 · 用时 ${examFmtTime(res.seconds)}
+      ${isPaper ? '🎲 随机卷' : escapeHtml((kp && kp.content) || '练习组')} · 共 ${res.rows.length} 题 · 用时 ${examFmtTime(res.seconds)}
     </p>
     <div class="exam-summary">
       <div class="exam-sum-item"><div class="num">${fmtScore(score)}</div><div class="lbl">得分 / ${fmtScore(res.totalFull)}</div></div>
@@ -1080,14 +1120,20 @@ function renderExamResult() {
     </div>
     ${pending ? `<p style="font-size:.85rem;color:var(--warning);margin-bottom:10px;">还有 ${pending} 道主观题没给分：往下翻，对照参考答案点「全对 / 对大半 / 只踩中一点 / 没写」，或直接自己填分。踩中得分点就给分，答错不倒扣；给完会记进熟练度。</p>` : ''}
     <div class="btn-row" style="margin-bottom:14px;">
-      <button class="btn btn-primary" onclick="startExam('${kp.id}')">🔁 再做一遍</button>
-      <button class="btn btn-ghost" onclick="exitExam()">返回列表</button>
-      <button class="btn btn-ghost" onclick="startDrill('${kp.id}','weak')">🎯 去练没全对的</button>
+      ${isPaper
+        ? `<button class="btn btn-primary" onclick="paperAgain()">🎲 再抽一份</button>
+           <button class="btn btn-ghost" onclick="exitExam()">返回列表</button>
+           ${badCount ? `<button class="btn" onclick="paperRetry('${st.paper.id}', true)">🎯 只重做错的（${badCount} 题）</button>` : ''}`
+        : `<button class="btn btn-primary" onclick="startExam('${kp.id}')">🔁 再做一遍</button>
+           <button class="btn btn-ghost" onclick="exitExam()">返回列表</button>
+           <button class="btn btn-ghost" onclick="startDrill('${kp.id}','weak')">🎯 去练没全对的</button>`}
     </div>
     <h4 style="margin:6px 0;">逐题解析</h4>
     ${rowsHtml}
-    <h4 style="margin:14px 0 6px;">成绩历史（最近 ${Math.min(10, (kp.examHistory || []).length)} 次）</h4>
-    ${hist || '<p style="font-size:.85rem;color:var(--text-muted);">还没有历史记录</p>'}`;
+    ${isPaper
+      ? `<p style="font-size:.85rem;color:var(--text-muted);margin-top:14px;">这份卷子已存进「🎲 卷子记录」，之后可以重做整卷或只重做错的，不用再抽。</p>`
+      : `<h4 style="margin:14px 0 6px;">成绩历史（最近 ${Math.min(10, (kp.examHistory || []).length)} 次）</h4>
+         ${hist || '<p style="font-size:.85rem;color:var(--text-muted);">还没有历史记录</p>'}`}`;
 }
 
 function fmtScore(n) {

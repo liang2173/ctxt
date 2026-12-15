@@ -193,6 +193,27 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .batch-kp-actions .btn-outline { border: 1px solid var(--border); background: var(--card); color: var(--text-secondary); }
 .batch-kp-actions .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
 
+/* Random paper (组卷面板与卷子记录) */
+.paper-card { max-width: 660px; }
+.paper-note { font-size: .82rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+.paper-sec { border-top: 1px solid var(--border); padding: 12px 0; }
+.paper-sec:first-of-type { border-top: 0; padding-top: 0; }
+.paper-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .86rem; font-weight: 600; margin-bottom: 8px; }
+.paper-sec-btns { display: flex; gap: 6px; }
+.paper-inline { font-size: .85rem; color: var(--text-secondary); margin: 6px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.paper-inline input[type=number] { width: 76px; }
+.paper-inline select { max-width: 100%; }
+.paper-scope-list { max-height: 216px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--bg); }
+.paper-scope-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: .84rem; cursor: pointer; }
+.paper-scope-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paper-scope-meta { font-size: .74rem; color: var(--text-muted); white-space: nowrap; }
+.paper-quota-box { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.paper-quota-item { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text-secondary); }
+.paper-quota-item input { width: 62px; }
+.paper-hist-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; }
+.paper-hist-main { display: flex; flex-direction: column; gap: 3px; font-size: .86rem; }
+.paper-hist-meta { font-size: .78rem; color: var(--text-muted); }
+
 /* Question viewer overlay */
 .qv-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
 .qv-card { background: var(--card); border-radius: var(--radius); padding: 32px; max-width: 640px; width: 100%; max-height: 80vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
@@ -249,6 +270,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .toast { padding: 12px 20px; border-radius: var(--radius-sm); font-size: .9rem; font-weight: 500; box-shadow: var(--shadow-md); animation: toastIn .3s ease; max-width: 360px; }
 .toast.success { background: var(--success); color: #fff; }
 .toast.error { background: var(--danger); color: #fff; }
+.toast.warn { background: var(--warning); color: #fff; }
 .toast.info { background: var(--primary); color: #fff; }
 @keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 

@@ -22,6 +22,7 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 - **📱 Mobile Ready** — Verified at 390px width with no horizontal overflow; buttons no longer squeeze and the exam header stays on one line
 - **🎯 Question-Bank Practice** — Repeated drill over an imported bank: resume where you left off; wrong answers are re-inserted mid-queue; progress counts distinct questions only, retries don't take a slot
 - **🔍 Per-Question Deep Analysis & Follow-Up** — On-demand AI call after answering: first checks whether the stem, options and answer are self-consistent, then explains the concept, option-by-option, common traps and a one-line memory hook; the analysis is cached locally and not regenerated on revisit; follow-up chat is stored separately and survives analysis regeneration
+- **🎲 Random Paper** — Build a paper from several practice groups: fixed question count or per-type quotas, weighting for untried and wrong answers, optional one-question-per-topic guarantee, shuffled questions and options, optional countdown with auto-submit; the last 20 papers are kept and can be retried whole or wrong-only
 
 ## 🚀 Quick Start
 
@@ -72,6 +73,16 @@ Three methods:
 2. The header shows progress and elapsed time; the answer sheet at the bottom jumps to any question
 3. Objective items are graded automatically; subjective items use a four-tier self-assessment (100% / 75% / 40% / 0%) or a manually entered score
 4. The result page shows your answer and the reference answer for every question, with subjective answers split by sub-question
+
+### Random Paper
+
+1. On the practice list click "🎲 Random Paper"; tick the groups to draw from (all by default), the total pool size is shown in the header
+2. Set the size either as a total question count or as per-type quotas (single / multi & groups / fill / short)
+3. Drawing preference has three levels: untried first with wrong answers weighted (default), wrong first, or fully random; "at least one per topic" prevents a whole chapter from being missed
+4. Question order and option order can both be shuffled. Option shuffling applies to single/multi choice only — grouped questions keep their order; grading and records always go back to the original question
+5. Duration 0 means no limit; any other number runs a countdown that auto-submits
+6. After submitting, only correctness and attempt counts are recorded — progression is untouched; the paper is saved under "🗂 Papers" and can be retried whole or wrong-only
+7. At most 20 papers are kept; deleting one does not touch the question bank
 
 ### Deep Analysis & Follow-Up
 

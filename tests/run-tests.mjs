@@ -125,6 +125,14 @@ const src = [
   fn('17-qa.js', 'qaFingerprint'),
   fn('17-qa.js', 'qaCacheOf'),
   fn('17-qa.js', 'qaChatSlice'),
+  read('18-paper.js').match(/const PAPER_KINDS = \[[\s\S]*?\];/)[0],
+  fn('18-paper.js', 'paperKindOf'),
+  fn('18-paper.js', 'paperQuotaTotal'),
+  fn('18-paper.js', 'paperWeight'),
+  fn('18-paper.js', 'paperWeightedOne'),
+  fn('18-paper.js', 'paperShuffleArr'),
+  fn('18-paper.js', 'paperPick'),
+  fn('18-paper.js', 'paperShuffleView'),
 ].join('\n');
 
 const ctx = vm.createContext({ console, Date, Math, String, Array, Set, Object, Map, JSON, settings: {} });
@@ -148,7 +156,8 @@ const {
   backupFileName,
   isClozeGroup, clozeSubAnswerIdx, gradeClozeGroup, clozeAnswerString,
   jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, examFullScore, examScoreQuestion,
-  examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice
+  examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice,
+  paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView
 } = ctx;
 
 let passed = 0;
@@ -1679,6 +1688,118 @@ test('追问记录：只留最近 40 条，老的自动丢，不撑爆本地存�
   assert.equal(cut[39].t, '第59条');
   assert.equal(qaChatSlice([]).length, 0);
   assert.equal(qaChatSlice(null).length, 0);
+});
+
+console.log('\n[19] 随机组卷');
+
+// 造一批题：kp1 有 6 道单选 + 2 道填空，kp2 有 4 道单选 + 1 道简答
+function makePool() {
+  const pool = [];
+  for (let i = 0; i < 6; i++) pool.push({ kpId: 'kp1', type: 'choice', q: { id: 'a' + i, type: 'choice', text: '题' + i, options: ['甲', '乙', '丙'], answer: '甲' } });
+  for (let i = 0; i < 2; i++) pool.push({ kpId: 'kp1', type: 'fill_blank', q: { id: 'f' + i, type: 'fill_blank', text: '填' + i, answer: '答案' } });
+  for (let i = 0; i < 4; i++) pool.push({ kpId: 'kp2', type: 'choice', q: { id: 'b' + i, type: 'choice', text: '二' + i, options: ['甲', '乙', '丙'], answer: '乙' } });
+  pool.push({ kpId: 'kp2', type: 'short_answer', q: { id: 's0', type: 'short_answer', text: '简答', answer: '参考答案' } });
+  return pool;
+}
+// 固定序列的伪随机，保证测试可复现
+function seeded(seed) {
+  let s = seed;
+  return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+}
+
+test('题型归类：单选 / 多选与题组 / 填空 / 简答', () => {
+  assert.equal(paperKindOf({ type: 'choice', options: ['甲', '乙'], answer: '甲' }), 'single');
+  assert.equal(paperKindOf({ type: 'choice', multi: true, options: ['甲', '乙'], answer: 'AB' }), 'multi');
+  assert.equal(paperKindOf({ type: 'choice', subs: [{ text: '小题' }], options: ['甲', '乙'], answer: '甲' }), 'multi');
+  assert.equal(paperKindOf({ type: 'fill_blank', answer: 'x' }), 'fill');
+  assert.equal(paperKindOf({ type: 'short_answer', answer: 'x' }), 'short');
+  assert.equal(paperKindOf(null), 'single');
+});
+
+test('抽题：题量够就刚好抽满，且不重复', () => {
+  const pool = makePool();
+  const items = paperPick(pool, { count: 8, weight: 'flat' }, seeded(7));
+  assert.equal(items.length, 8);
+  const ids = new Set(items.map(x => x.q.id));
+  assert.equal(ids.size, 8, '同一道题不能出现两次');
+});
+
+test('抽题：题量超过题库就全给，不会重复凑数', () => {
+  const pool = makePool();
+  const items = paperPick(pool, { count: 99, weight: 'flat', shuffle: false }, seeded(3));
+  assert.equal(items.length, 13);
+  assert.equal(new Set(items.map(x => x.q.id)).size, 13);
+});
+
+test('抽题：覆盖开关保证每个知识点至少 1 题', () => {
+  const pool = makePool();
+  const items = paperPick(pool, { count: 4, weight: 'flat', cover: true }, seeded(11));
+  const kps = new Set(items.map(x => x.kpId));
+  assert.equal(kps.size, 2, '两个知识点都要出现');
+  assert.equal(items.length, 4);
+});
+
+test('按题型配额抽题：各类数量按配额来，某类不够就少给', () => {
+  const pool = makePool();
+  const items = paperPick(pool, { quotas: { single: 3, multi: 0, fill: 1, short: 5 }, weight: 'flat' }, seeded(5));
+  const kinds = items.map(x => paperKindOf(x.q));
+  assert.equal(kinds.filter(k => k === 'single').length, 3);
+  assert.equal(kinds.filter(k => k === 'fill').length, 1);
+  assert.equal(kinds.filter(k => k === 'short').length, 1, '简答只有 1 道，不能凭空多出');
+});
+
+test('抽题权重：没做过的权重大于做错的，做错大于做对过', () => {
+  assert.ok(paperWeight({ tries: 0 }, 'mixed') > paperWeight({ tries: 3, lastWrong: true }, 'mixed'));
+  assert.ok(paperWeight({ tries: 3, lastWrong: true }, 'mixed') > paperWeight({ tries: 3 }, 'mixed'));
+  assert.equal(paperWeight({ tries: 0 }, 'flat'), 1);
+  assert.equal(paperWeight({ tries: 9, lastWrong: true }, 'flat'), 1, '完全随机模式不偏袒');
+  assert.ok(paperWeight({ tries: 9, lastWrong: true }, 'wrong') > paperWeight({ tries: 9 }, 'wrong'));
+});
+
+test('选项乱序：答案改成文本，判分仍然对；只有字母答案也能救回来', () => {
+  const q = { id: 'q1', type: 'choice', text: '题干', options: ['甲', '乙', '丙', '丁'], answer: 'B' };
+  const view = paperShuffleView(q, seeded(2));
+  assert.ok(view, '能对上答案文本，应该乱序');
+  assert.equal(view.answer, '乙');
+  assert.equal(view.options.length, 4);
+  assert.deepEqual([...view.options].sort(), ['丁', '丙', '乙', '甲']);
+  // 判分：按视图里的字母作答
+  const idx = view.options.indexOf('乙');
+  const letter = 'ABCD'[idx];
+  assert.equal(examScoreQuestion(view, { picked: [letter] }).tier, 'full');
+  assert.equal(q.answer, 'B', '原题不能被改动');
+});
+
+test('选项乱序：多选答案转成文本后仍能判分', () => {
+  const q = { id: 'q2', type: 'choice', multi: true, text: '多选', options: ['甲', '乙', '丙'], answer: 'AC' };
+  const view = paperShuffleView(q, seeded(9));
+  assert.ok(view);
+  assert.equal(view.multi, true);
+  assert.equal(view.answer, '甲；丙');
+  const picked = ['甲', '丙'].map(t => 'ABCD'[view.options.indexOf(t)]);
+  assert.equal(examScoreQuestion(view, { picked }).tier, 'full');
+});
+
+test('选项乱序：题组和答案对不上的题不动', () => {
+  const group = { id: 'g1', type: 'choice', options: ['甲', '乙'], answer: '甲', subs: [{ text: '小题' }] };
+  assert.equal(paperShuffleView(group), null);
+  const bad = { id: 'q3', type: 'choice', options: ['甲', '乙', '丙'], answer: '这不在选项里' };
+  assert.equal(paperShuffleView(bad), null);
+  const fill = { id: 'q4', type: 'fill_blank', answer: '答案' };
+  assert.equal(paperShuffleView(fill), null);
+});
+
+test('没作答的题不能判对：空答案不是 A', () => {
+  const single = { type: 'choice', options: ['甲', '乙', '丙'], answer: 'A' };
+  assert.equal(examScoreQuestion(single, { picked: [] }).tier, 'wrong');
+  assert.equal(examScoreQuestion(single, { picked: [] }).earned, 0);
+  assert.equal(examScoreQuestion(single, {}).tier, 'wrong');
+  assert.equal(examScoreQuestion(single, { picked: ['A'] }).tier, 'full');
+  // 共用选项题和完型题组：一个都没选也是 0 分，不能因为答案下标 -1 就等于没选
+  const shared = { type: 'choice', options: ['甲', '乙'], subs: [{ text: '小题', answer: '甲' }, { text: '小题2', answer: '乙' }] };
+  assert.equal(examScoreQuestion(shared, { shared: [-1, -1] }).earned, 0);
+  const cloze = { type: 'choice', subs: [{ text: '空1', options: ['甲', '乙'], answer: '甲' }] };
+  assert.equal(examScoreQuestion(cloze, { shared: [-1] }).earned, 0);
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);

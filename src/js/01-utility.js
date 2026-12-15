@@ -168,7 +168,7 @@ function gradeClozeGroup(q, pickedIdx) {
       options: (s.options || []).map(normOptionText),
       pickedIdx: p,
       correctIdx,
-      ok: correctIdx >= 0 && p === correctIdx
+      ok: correctIdx >= 0 && p >= 0 && p === correctIdx
     };
   });
   const total = perSub.length;
@@ -221,7 +221,7 @@ function gradeSharedGroup(q, pickedIdx) {
       text: s.text || '',
       pickedIdx: p,
       correctIdx,
-      ok: correctIdx >= 0 && p === correctIdx
+      ok: correctIdx >= 0 && p >= 0 && p === correctIdx
     };
   });
   const total = perSub.length;

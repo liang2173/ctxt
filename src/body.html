@@ -142,7 +142,15 @@
   <div class="card" id="drillListCard">
     <h3 style="margin-bottom:6px;">🎯 题库练习</h3>
     <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:14px;">导入的题目在这里反复刷：原题就是原题，不晋级、不斩杀。刷完一轮可以再刷一遍，也可以只练错题。</p>
+    <div class="btn-row" style="margin-bottom:14px;">
+      <button class="btn btn-primary" onclick="openPaperPanel()" title="从多个练习组里随机抽题拼一份卷子，交卷后算总分">🎲 随机组卷</button>
+    </div>
     <div id="drillList"></div>
+  </div>
+
+  <div class="card" id="paperHistCard" style="display:none;">
+    <h3 style="margin-bottom:10px;">🗂 卷子记录</h3>
+    <div id="paperHistList"></div>
   </div>
 
   <div class="card" id="drillCard" style="display:none;">
