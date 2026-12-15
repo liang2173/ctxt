@@ -289,12 +289,23 @@ function drillKp() {
   return drillState ? proj().kps.find(k => k.id === drillState.kpId) : null;
 }
 
+// 练习也防「记位置」：每道题第一次出现时把选项重排一份视图，
+// 渲染、判分、显示答案都用视图，熟练度仍记在原题上（题库本身一个字都不改）。
+// 视图挂在列表项上：同一题在这一轮里顺序固定，重做那一遍才换新顺序。
+// 题组（共用选项/完型）按小题下标判分、判断题只有两项，都原样不动。
+function drillViewOf(cur) {
+  if (!cur || !cur.q) return null;
+  if (!('view' in cur)) cur.view = paperShuffleView(cur.q) || null;
+  return cur.view || cur.q;
+}
+
 function renderDrillQuestion() {
   const st = drillState;
   const kp = drillKp();
   if (!st || !kp) { exitDrill(); return; }
   const cur = st.list[st.idx];
   const q = cur.q;
+  const view = drillViewOf(cur);
   const total = st.baseCount || st.list.length;
   const done = (st.covered || []).length;
   const pct = total ? Math.round(done / total * 100) : 0;
@@ -325,7 +336,7 @@ function renderDrillQuestion() {
 
   // 题目主体与模拟作业共用同一套渲染（16-exam.js 的 questionBodyHtml），只是处理函数前缀不同
   if (q.type === 'choice' && (isSharedGroup(q) || isClozeGroup(q))) q._drillSharedPicked = new Array(q.subs.length).fill(-1);
-  document.getElementById('drillBody').innerHTML = questionBodyHtml(q, { ns: 'drill', kp });
+  document.getElementById('drillBody').innerHTML = questionBodyHtml(view, { ns: 'drill', kp });
   st.answered = false;
 
   const firstInput = document.querySelector('#drillBody input, #drillBody textarea');
@@ -431,12 +442,13 @@ function drillChoose(letter) {
   if (!st || st.answered) return;
   const cur = st.list[st.idx];
   const q = cur.q;
-  const opts = (q.options || []).map(normOptionText);
-  const answerContent = normOptionText(q.answer);
+  const view = drillViewOf(cur);
+  const opts = (view.options || []).map(normOptionText);
+  const answerContent = normOptionText(view.answer);
   let correctIdx = opts.findIndex(o => o === answerContent);
   if (correctIdx === -1) {
-    const letter = String(q.answer || '').trim().charAt(0).toUpperCase();
-    correctIdx = 'ABCDEF'.indexOf(letter);
+    const al = String(view.answer || '').trim().charAt(0).toUpperCase();
+    correctIdx = 'ABCDEF'.indexOf(al);
   }
   const pickedIdx = 'ABCDEF'.indexOf(letter);
   const isCorrect = correctIdx >= 0 && pickedIdx === correctIdx;
@@ -531,10 +543,12 @@ function drillToggle(letter) {
 function drillSubmitMulti(isForgot) {
   const st = drillState;
   if (!st || st.answered) return;
-  const q = st.list[st.idx].q;
+  const cur = st.list[st.idx];
+  const q = cur.q;
+  const view = drillViewOf(cur);
   const letters = 'ABCDEF';
-  const opts = (q.options || []).map(normOptionText);
-  const correctTexts = multiAnswerTexts(q);
+  const opts = (view.options || []).map(normOptionText);
+  const correctTexts = multiAnswerTexts(view);
   const picked = Array.from(document.querySelectorAll('#drillBody .option-btn.selected'))
     .map(b => b.getAttribute('data-letter'));
   const pickedTexts = picked.map(L => opts[letters.indexOf(L)]).filter(Boolean);
@@ -555,10 +569,8 @@ function drillSubmitMulti(isForgot) {
     }
   });
 
-  const correctLetters = answerLettersOf(q, correctTexts);
-  const shown = correctLetters.length
-    ? correctLetters.join('、') + '（' + correctTexts.join('；') + '）'
-    : (q.answer || '');
+  // 选项顺序已经打乱，说字母反而误导，直接报答案原文
+  const shown = correctTexts.length ? correctTexts.join('；') : (view.answer || q.answer || '');
   drillRecord(q, isCorrect, tier);
   drillShowFeedback(isCorrect, q, shown, tier);
   if (!isForgot && !isCorrect) {

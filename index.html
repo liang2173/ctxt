@@ -6302,12 +6302,23 @@ function drillKp() {
   return drillState ? proj().kps.find(k => k.id === drillState.kpId) : null;
 }
 
+// 练习也防「记位置」：每道题第一次出现时把选项重排一份视图，
+// 渲染、判分、显示答案都用视图，熟练度仍记在原题上（题库本身一个字都不改）。
+// 视图挂在列表项上：同一题在这一轮里顺序固定，重做那一遍才换新顺序。
+// 题组（共用选项/完型）按小题下标判分、判断题只有两项，都原样不动。
+function drillViewOf(cur) {
+  if (!cur || !cur.q) return null;
+  if (!('view' in cur)) cur.view = paperShuffleView(cur.q) || null;
+  return cur.view || cur.q;
+}
+
 function renderDrillQuestion() {
   const st = drillState;
   const kp = drillKp();
   if (!st || !kp) { exitDrill(); return; }
   const cur = st.list[st.idx];
   const q = cur.q;
+  const view = drillViewOf(cur);
   const total = st.baseCount || st.list.length;
   const done = (st.covered || []).length;
   const pct = total ? Math.round(done / total * 100) : 0;
@@ -6338,7 +6349,7 @@ function renderDrillQuestion() {
 
   // 题目主体与模拟作业共用同一套渲染（16-exam.js 的 questionBodyHtml），只是处理函数前缀不同
   if (q.type === 'choice' && (isSharedGroup(q) || isClozeGroup(q))) q._drillSharedPicked = new Array(q.subs.length).fill(-1);
-  document.getElementById('drillBody').innerHTML = questionBodyHtml(q, { ns: 'drill', kp });
+  document.getElementById('drillBody').innerHTML = questionBodyHtml(view, { ns: 'drill', kp });
   st.answered = false;
 
   const firstInput = document.querySelector('#drillBody input, #drillBody textarea');
@@ -6444,12 +6455,13 @@ function drillChoose(letter) {
   if (!st || st.answered) return;
   const cur = st.list[st.idx];
   const q = cur.q;
-  const opts = (q.options || []).map(normOptionText);
-  const answerContent = normOptionText(q.answer);
+  const view = drillViewOf(cur);
+  const opts = (view.options || []).map(normOptionText);
+  const answerContent = normOptionText(view.answer);
   let correctIdx = opts.findIndex(o => o === answerContent);
   if (correctIdx === -1) {
-    const letter = String(q.answer || '').trim().charAt(0).toUpperCase();
-    correctIdx = 'ABCDEF'.indexOf(letter);
+    const al = String(view.answer || '').trim().charAt(0).toUpperCase();
+    correctIdx = 'ABCDEF'.indexOf(al);
   }
   const pickedIdx = 'ABCDEF'.indexOf(letter);
   const isCorrect = correctIdx >= 0 && pickedIdx === correctIdx;
@@ -6544,10 +6556,12 @@ function drillToggle(letter) {
 function drillSubmitMulti(isForgot) {
   const st = drillState;
   if (!st || st.answered) return;
-  const q = st.list[st.idx].q;
+  const cur = st.list[st.idx];
+  const q = cur.q;
+  const view = drillViewOf(cur);
   const letters = 'ABCDEF';
-  const opts = (q.options || []).map(normOptionText);
-  const correctTexts = multiAnswerTexts(q);
+  const opts = (view.options || []).map(normOptionText);
+  const correctTexts = multiAnswerTexts(view);
   const picked = Array.from(document.querySelectorAll('#drillBody .option-btn.selected'))
     .map(b => b.getAttribute('data-letter'));
   const pickedTexts = picked.map(L => opts[letters.indexOf(L)]).filter(Boolean);
@@ -6568,10 +6582,8 @@ function drillSubmitMulti(isForgot) {
     }
   });
 
-  const correctLetters = answerLettersOf(q, correctTexts);
-  const shown = correctLetters.length
-    ? correctLetters.join('、') + '（' + correctTexts.join('；') + '）'
-    : (q.answer || '');
+  // 选项顺序已经打乱，说字母反而误导，直接报答案原文
+  const shown = correctTexts.length ? correctTexts.join('；') : (view.answer || q.answer || '');
   drillRecord(q, isCorrect, tier);
   drillShowFeedback(isCorrect, q, shown, tier);
   if (!isForgot && !isCorrect) {
@@ -10251,7 +10263,8 @@ function examSelfCustom(qId) {
 
 const QA_SYSTEM_PROMPT = `你是一位国土空间规划课程的助教，正在给学生逐题精讲。
 题库里的题目、选项和答案都是 AI 从讲义和作业里抽取的，可能有错漏：答案和选项对不上、多选却只给了一个答案、题干漏了前提、两个选项其实都成立，这些都可能出现。
-所以你必须先核对、再讲解，绝不能顺着一个错误答案硬讲。讲解的目标是让学生自己能判断这道题值不值得信。`;
+所以你必须先核对、再讲解，绝不能顺着一个错误答案硬讲。讲解的目标是让学生自己能判断这道题值不值得信。
+篇幅分配上，「考点」这一段要讲透：把这道题背后的概念、它在课程里的位置、为什么容易考，都交代清楚；其余各段保持简短。`;
 
 let qaBusy = false;
 let qaChatBusy = false;
@@ -10310,9 +10323,9 @@ function qaQuestionDigest(q) {
   lines.push('【标注答案】' + (q.answer || '未标注'));
   if (q.explanation) lines.push('【题库原解析（可能不全，只作参考）】' + q.explanation);
   lines.push('');
-  lines.push('请按下面五段回答，纯文本，不要用 # 和 * 这类 Markdown 符号，不要重复题干原话，总长 400 字以内：');
+  lines.push('请按下面五段回答，纯文本，不要用 # 和 * 这类 Markdown 符号，不要重复题干原话，总长 460 字以内：');
   lines.push('1. 核对：题干、选项、答案是否自洽。发现问题就用「⚠ 疑点：」开头写清楚，并说明判断依据；没问题就写「核对无异常：」加一句理由。');
-  lines.push('2. 考点：这道题在考哪一条概念，一两句话说清。');
+  lines.push('2. 考点：这一段是重点，允许比其他段长，写 3～4 句。先说这道题落在哪条概念或制度上（点名）；再交代它在课程里的位置——属于哪个板块、用来解决什么问题、和哪部分内容连着；最后说清这个点为什么值得考、最容易在哪一步想错。交代背景即可，不要展开成教科书。');
   lines.push('3. 逐项：正确项为什么对，其余每一项错在哪（多选题要逐个选项说明属于还是不属于）。');
   lines.push('4. 易混：最容易和哪个概念记混，区别在哪。');
   lines.push('5. 记牢：一句话，不超过 30 字。');

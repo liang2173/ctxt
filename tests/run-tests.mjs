@@ -71,6 +71,7 @@ const src = [
   fn('13-drill.js', 'drillRetryGap'),
   fn('13-drill.js', 'drillRetryPos'),
   fn('13-drill.js', 'drillSessionRestore'),
+  fn('13-drill.js', 'drillViewOf'),
   fn('10-import-export.js', 'drillStats'),
   read('04-engine.js').match(/const RESPAWN_DAYS = [^\n]+;/)[0],
   fn('06-manual.js', 'parseManualText'),
@@ -145,7 +146,7 @@ const {
   findSourceSnippet, verifyExtracted, parseExtractResult,
   answerableQs, isPendingKP, getLevelOrder, buildExtractedKP,
   drillAllQuestions, drillAnswerable, drillGroupStats, drillTierRank, drillSortByTier,
-  drillSessionSnapshot, drillSnapProgress, drillRetryGap, drillRetryPos, drillSessionRestore, drillStats, parseManualText,
+  drillSessionSnapshot, drillSnapProgress, drillRetryGap, drillRetryPos, drillSessionRestore, drillViewOf, drillStats, parseManualText,
   normalizeBaseUrl, getBaseUrl, chatCompletionsUrl, stripCodeFences, parseSSE, describeApiError,
   stripLineDecor, scanQuestionHeads, splitOversizedBlock, computeMissingNumbers, safeParseJSON, dedupeExtractItems,
   isMultiQuestion, multiAnswerTexts, gradeMulti, answerLettersOf, normalizeSourceText,
@@ -1800,6 +1801,39 @@ test('没作答的题不能判对：空答案不是 A', () => {
   assert.equal(examScoreQuestion(shared, { shared: [-1, -1] }).earned, 0);
   const cloze = { type: 'choice', subs: [{ text: '空1', options: ['甲', '乙'], answer: '甲' }] };
   assert.equal(examScoreQuestion(cloze, { shared: [-1] }).earned, 0);
+});
+
+console.log('\n[20] 练习也打乱选项');
+
+test('练习：同一题在一轮里只乱一次，重做那一遍才换新顺序', () => {
+  const q = { id: 'p1', type: 'choice', text: '题干', options: ['甲', '乙', '丙', '丁'], answer: '乙' };
+  const cur = { type: 'choice', q };
+  const v1 = drillViewOf(cur);
+  const v2 = drillViewOf(cur);
+  assert.equal(v1, v2, '同一轮里顺序要稳定，不能每渲染一次就变');
+  assert.equal(v1.answer, '乙');
+  assert.equal(drillViewOf({ type: 'choice', q }).answer, '乙', '重做是新列表项，会重新生成一份');
+});
+
+test('练习：乱序后点选正确选项仍判对，原题一个字没改', () => {
+  const q = { id: 'p2', type: 'choice', text: '题干', options: ['甲', '乙', '丙', '丁'], answer: '乙' };
+  const cur = { type: 'choice', q };
+  const view = drillViewOf(cur);
+  const letter = 'ABCDEF'[view.options.map(normOptionText).indexOf('乙')];
+  const pickedIdx = 'ABCDEF'.indexOf(letter);
+  const correctIdx = view.options.map(normOptionText).indexOf(normOptionText(view.answer));
+  assert.equal(pickedIdx, correctIdx);
+  assert.equal(q.answer, '乙');
+  assert.deepEqual(q.options, ['甲', '乙', '丙', '丁']);
+});
+
+test('练习：题组和判断题不打乱，填空原样返回', () => {
+  const group = { type: 'choice', options: ['甲', '乙'], answer: '甲', subs: [{ text: '小题' }] };
+  assert.equal(drillViewOf({ q: group }), group);
+  const judge = { type: 'choice', judge: true, options: ['正确', '错误'], answer: '正确' };
+  assert.equal(drillViewOf({ q: judge }), judge);
+  const fill = { type: 'fill_blank', answer: '答案' };
+  assert.equal(drillViewOf({ q: fill }), fill);
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);
