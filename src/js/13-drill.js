@@ -82,6 +82,7 @@ function renderDrillList() {
           ${(s.wrong + s.partial) ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','weak')" title="只刷做错或没全对的题，全对的跳过">🎯 只练没全对的</button>` : ''}
           <button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','random')" title="打乱题目顺序再刷，防止靠位置记住答案">🔀 乱序</button>
           <button class="btn btn-sm btn-ghost" onclick="viewKPQuestions('${kp.id}')" title="查看这一组所有题目和参考答案">查看题目</button>
+          <button class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="deleteKP('${kp.id}')" title="把这一组连同题目、进度一起删掉，不可恢复">🗑</button>
         </div>
       </div>`;
   }).join('');

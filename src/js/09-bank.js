@@ -53,6 +53,7 @@ function renderKPItem(list, kp) {
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="btn btn-sm btn-primary" onclick="event.stopPropagation();startDrill('${kp.id}','seq')">▶ 练这组</button>
         <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();resetDrill('${kp.id}')">清零记录</button>
+        <button class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="event.stopPropagation();deleteKP('${kp.id}')" title="把这一组连同题目、进度一起删掉，不可恢复">🗑 删除</button>
       </div>
     `;
     list.appendChild(div);
@@ -78,9 +79,64 @@ function renderKPItem(list, kp) {
     <div style="display:flex;gap:6px;flex-shrink:0;">
       ${kp.hidden ? `<button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();unkillKP('${kp.id}')">恢复</button>` : `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();killKP('${kp.id}'); renderBank();">斩杀</button>`}
       <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();resetKP('${kp.id}')">重置</button>
+      <button class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="event.stopPropagation();deleteKP('${kp.id}')" title="把这条知识点连同题目、进度一起删掉，不可恢复">🗑 删除</button>
     </div>
   `;
   list.appendChild(div);
+}
+
+// 删除一整组（练习组或知识点）：题、进度、专属图片一起清掉，不可恢复。
+// 只想到此为止不再刷、但想留着题看的，用「斩杀」。
+function deleteKP(kpId) {
+  const p = proj();
+  const i = (p.kps || []).findIndex(k => k.id === kpId);
+  if (i < 0) return;
+  const kp = p.kps[i];
+  const types = ['choice', 'fill_blank', 'short_answer'];
+  const totalQ = types.reduce((s, t) => s + ((kp.questions && kp.questions[t]) || []).length, 0);
+  const name = kp.content || (kp.tags || []).join(' · ') || '(未命名)';
+  if (!confirm('删除「' + name + '」？\n\n这一组 ' + totalQ + ' 题会从题库里彻底移除，做过的记录一起清掉，删了没法恢复。\n（只想不再刷、但留着题目，用「斩杀」）')) return;
+
+  // 图片回收：只删这组独占的，别的组还在用的留着
+  const mine = new Set();
+  types.forEach(t => ((kp.questions && kp.questions[t]) || []).forEach(q => {
+    (q.images || []).forEach(im => { if (im && im.id) mine.add(im.id); });
+  }));
+  if (mine.size) {
+    const shared = new Set();
+    (p.kps || []).forEach(k => {
+      if (k.id === kpId) return;
+      types.forEach(t => ((k.questions && k.questions[t]) || []).forEach(q => {
+        (q.images || []).forEach(im => { if (im && im.id) shared.add(im.id); });
+      }));
+    });
+    let cleaned = 0;
+    mine.forEach(id => {
+      if (shared.has(id)) return;
+      if (imageBank[id]) { delete imageBank[id]; cleaned++; }
+    });
+    if (cleaned) saveImageBank();
+  }
+
+  // 进度与正在进行的练习
+  drillDropProgress(kpId);
+  if (typeof drillState !== 'undefined' && drillState && drillState.kpId === kpId) exitDrill();
+  if (typeof examState !== 'undefined' && examState && examState.kpId === kpId) {
+    if (examState.timer) clearInterval(examState.timer);
+    examState = null;
+    const ec = document.getElementById('examCard');
+    if (ec) ec.style.display = 'none';
+  }
+
+  (p.kps || []).splice(i, 1);
+  data.currentKP = null;
+  data.currentQuestion = null;
+  saveData(data);
+  renderBank();
+  renderDrillList();
+  renderStudy();
+  updateTopBar();
+  toast('已删除「' + name + '」', 'success');
 }
 
 function resetKP(kpId) {
