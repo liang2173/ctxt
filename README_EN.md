@@ -98,6 +98,7 @@ Question structures exported from Chaoxing-style platforms can be converted into
 - Shared-option questions (one option set, several sub-items) count as a single question
 - Grouped cloze (one option set per blank) also counts as a single question and is scored per blank
 - Numbered sub-questions in a subjective item become independent cards, one answer box each
+- Images can be supplied two ways: `{"img": 1}` plus a matching image file (`img1.png`, picked in the "choose images" selector), or a base64 data URL written straight into the JSON (`{"img": "data:image/jpeg;base64,..."}`). The latter keeps a JSON self-contained, which is handy when importing on a phone
 
 ### Supported AI Platforms
 

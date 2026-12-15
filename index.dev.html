@@ -9311,11 +9311,21 @@ function normalizeQuestionItem(raw, idx) {
   // body：字符串直接拼，{img:N} 记成图片占位
   const bodyParts = [];
   const images = [];
+  const inlineImages = [];
   const body = Array.isArray(raw.body) ? raw.body : (raw.body == null ? [] : [raw.body]);
   body.forEach(part => {
     if (part && typeof part === 'object') {
-      if (part.img !== undefined && part.img !== null) images.push(String(part.img));
-      else if (part.text) bodyParts.push(String(part.text));
+      if (part.img !== undefined && part.img !== null) {
+        const v = part.img;
+        // 图自带 base64（一站式 JSON）：直接收下，不用再配 imgN 文件
+        if (typeof v === 'string' && /^data:image\//i.test(v)) {
+          inlineImages.push({ dataUrl: v, marker: images.length + inlineImages.length + 1 });
+        } else if (v && typeof v === 'object' && typeof v.dataUrl === 'string' && /^data:image\//i.test(v.dataUrl)) {
+          inlineImages.push({ dataUrl: v.dataUrl, marker: images.length + inlineImages.length + 1, name: v.name || '' });
+        } else {
+          images.push(String(v));
+        }
+      } else if (part.text) bodyParts.push(String(part.text));
     } else if (part != null) {
       bodyParts.push(String(part));
     }
@@ -9332,6 +9342,7 @@ function normalizeQuestionItem(raw, idx) {
     kind,
     text,
     images,
+    inlineImages,
     score: (isFinite(score) && score > 0) ? score : 0,
     answer,
     explanation: analysis.trim(),
@@ -9448,7 +9459,15 @@ function buildJSONKP(items, title, bindImage) {
     };
     if (it.needsAnswer) base.needsAnswer = true;
     const imgs = bindImage ? bindImage(it.images || []) : null;
-    if (imgs && imgs.length) base.images = imgs;
+    const allImgs = (imgs || []).slice();
+    // 自带 base64 的图：直接进图片库，一个 JSON 就够，不用再选图
+    (it.inlineImages || []).forEach((im, k) => {
+      const id = 'json:' + (title || 'inline') + ':inline' + (k + 1) + ':' + uid();
+      const nm = im.name || ('图' + (im.marker || k + 1));
+      imageBank[id] = { dataUrl: im.dataUrl, name: nm };
+      allImgs.push({ id, name: nm, marker: im.marker || (k + 1) });
+    });
+    if (allImgs.length) base.images = allImgs;
 
     if (it.kind === 'single' || it.kind === 'multi') {
       questions.choice.push(Object.assign({}, base, {
