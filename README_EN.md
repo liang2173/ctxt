@@ -4,7 +4,7 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 
 ## ✨ Features
 
-- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / text paste; DeepSeek automatically extracts knowledge points and intelligently assigns question types (choice/fill/short-answer) based on content type (definition/feature/process/background)
+- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / text paste; the AI model automatically extracts knowledge points and intelligently assigns question types (choice/fill/short-answer) based on content type (definition/feature/process/background)
 - **📈 Multi-Level Progression** — Choice → Fill-in-blank → Short-answer → Mastered; wrong short-answers auto-demote to choice level; mastered items auto-review after configurable interval
 - **🔪 Kill & Respawn** — "Kill" mastered items to hide them; auto-respawn after 48 hours for reinforcement
 - **📁 Multi-Project Support** — Independent question banks per subject, no cross-contamination
@@ -20,12 +20,14 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 - **🧩 Grouped Cloze** — One option set per blank; the whole group counts as one question and is scored by the number of blanks answered correctly
 - **🪜 Sub-question Splitting** — Numbered prompts such as (1) (2) (3) inside a stem become separate cards, each with its own answer box while the question keeps a single total score
 - **📱 Mobile Ready** — Verified at 390px width with no horizontal overflow; buttons no longer squeeze and the exam header stays on one line
+- **🎯 Question-Bank Practice** — Repeated drill over an imported bank: resume where you left off; wrong answers are re-inserted mid-queue; progress counts distinct questions only, retries don't take a slot
+- **🔍 Per-Question Deep Analysis & Follow-Up** — On-demand AI call after answering: first checks whether the stem, options and answer are self-consistent, then explains the concept, option-by-option, common traps and a one-line memory hook; the analysis is cached locally and not regenerated on revisit; follow-up chat is stored separately and survives analysis regeneration
 
 ## 🚀 Quick Start
 
 1. Download `index.html` (or visit https://liang2173.github.io/ctxt/)
 2. Open in browser (Chrome/Edge recommended)
-3. Go to Settings → enter your API Key (defaults to [DeepSeek](https://platform.deepseek.com/); you can also pick Zhipu GLM or Alibaba Cloud DashScope — the key must match the endpoint)
+3. Go to Settings → enter your API Key (defaults to [DeepSeek](https://platform.deepseek.com/); you can also pick OpenAI, Zhipu GLM or Alibaba Cloud DashScope — the key must match the endpoint)
 4. Switch to Bank → upload a knowledge-point document or paste text
 5. Click "AI Generate" → wait for completion
 6. Switch to Study → start practicing
@@ -71,6 +73,13 @@ Three methods:
 3. Objective items are graded automatically; subjective items use a four-tier self-assessment (100% / 75% / 40% / 0%) or a manually entered score
 4. The result page shows your answer and the reference answer for every question, with subjective answers split by sub-question
 
+### Deep Analysis & Follow-Up
+
+1. After answering a question, a "🔍 Deep Analysis" button appears below the stem; a confirmation dialog prevents accidental API calls
+2. The AI first checks the question and answer for consistency: doubtful points are marked "⚠ 疑点" with a rationale; otherwise it explains the concept, each option, common traps and a memory hook
+3. The analysis is stored on the question and shown directly on revisit; you can "↻ Regenerate" or "📋 Copy" it
+4. "💬 Follow-up" opens the per-question chat; history keeps at most 40 entries; old follow-ups are flagged after the analysis is regenerated
+
 ### Importing Standard Question Bank JSON
 
 Question structures exported from Chaoxing-style platforms can be converted into standard JSON (field notes are shown in the "JSON Import" panel on the Bank page):
@@ -86,6 +95,7 @@ Any OpenAI-compatible platform works — just set the base URL, model name and k
 | Platform | Base URL | Common model |
 | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | `deepseek-chat` |
+| OpenAI (ChatGPT) | `https://api.openai.com/v1` | `gpt-5.4-mini` |
 | Doubao (Volcengine Ark) | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-pro-260915` (use the Model ID from the console) |
 | Zhipu GLM | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
 | Alibaba Cloud DashScope | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
@@ -99,13 +109,13 @@ Model names change over time — if you get a "model not found" error, copy the 
 ## 🛠 Tech Stack
 
 - **Frontend:** HTML5 + CSS3 + Vanilla JavaScript (single-file, zero-dependency)
-- **AI Engine:** DeepSeek Chat API with streaming (SSE)
+- **AI Engine:** OpenAI-compatible Chat Completions API with streaming (SSE); presets for DeepSeek / OpenAI / Doubao / Zhipu / DashScope / StepFun / Kimi / MiniMax / MiMo
 - **Storage:** LocalStorage with automatic legacy-format migration
 - **Document Parsing:** Custom ZIP-stream `.docx` parser + pdf.js
 
 ## ⚠️ Notes
 
-- Requires a valid DeepSeek API Key
+- Requires a valid API Key for any compatible platform (OpenAI needs a direct network connection)
 - Single upload recommended up to ~65 items (auto-chunked for larger sets)
 - Image-based PDFs (e.g., PPT exports, scans) cannot be processed
 - Clearing browser data will delete local data — keep your backup files
