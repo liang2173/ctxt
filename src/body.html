@@ -342,11 +342,12 @@
     <div class="setting-row">
       <div>
         <div class="setting-label">接口地址</div>
-        <div class="setting-desc">默认 DeepSeek 官方。也可以换成任意 OpenAI 兼容平台（豆包、智谱 GLM、阿里云百炼、阶跃星辰、Kimi、MiniMax、小米 MiMo 等），选好预设或直接粘贴平台给的地址；Key 要和地址配套</div>
+        <div class="setting-desc">默认 DeepSeek 官方。也可以换成任意 OpenAI 兼容平台（OpenAI、豆包、智谱 GLM、阿里云百炼、阶跃星辰、Kimi、MiniMax、小米 MiMo 等），选好预设或直接粘贴平台给的地址；Key 要和地址配套</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
         <select id="basePreset" onchange="applyBasePreset(this.value)" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;">
           <option value="deepseek">DeepSeek 官方</option>
+          <option value="openai">OpenAI（ChatGPT）</option>
           <option value="doubao">豆包（火山方舟）</option>
           <option value="zhipu">智谱 GLM</option>
           <option value="dashscope">阿里云百炼（通义千问）</option>

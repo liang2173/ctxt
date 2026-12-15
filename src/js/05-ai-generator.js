@@ -152,6 +152,7 @@ const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const API_PRESETS = [
   { id: 'deepseek', label: 'DeepSeek 官方', base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  { id: 'openai', label: 'OpenAI（ChatGPT）', base: 'https://api.openai.com/v1', model: 'gpt-5.4-mini' },
   { id: 'doubao', label: '豆包（火山方舟）', base: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seed-2-1-pro-260915' },
   { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
   { id: 'dashscope', label: '阿里云百炼（通义千问）', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },

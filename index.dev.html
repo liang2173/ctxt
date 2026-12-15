@@ -801,11 +801,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
     <div class="setting-row">
       <div>
         <div class="setting-label">接口地址</div>
-        <div class="setting-desc">默认 DeepSeek 官方。也可以换成任意 OpenAI 兼容平台（豆包、智谱 GLM、阿里云百炼、阶跃星辰、Kimi、MiniMax、小米 MiMo 等），选好预设或直接粘贴平台给的地址；Key 要和地址配套</div>
+        <div class="setting-desc">默认 DeepSeek 官方。也可以换成任意 OpenAI 兼容平台（OpenAI、豆包、智谱 GLM、阿里云百炼、阶跃星辰、Kimi、MiniMax、小米 MiMo 等），选好预设或直接粘贴平台给的地址；Key 要和地址配套</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
         <select id="basePreset" onchange="applyBasePreset(this.value)" style="padding:8px 12px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.9rem;">
           <option value="deepseek">DeepSeek 官方</option>
+          <option value="openai">OpenAI（ChatGPT）</option>
           <option value="doubao">豆包（火山方舟）</option>
           <option value="zhipu">智谱 GLM</option>
           <option value="dashscope">阿里云百炼（通义千问）</option>
@@ -2279,6 +2280,7 @@ const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const API_PRESETS = [
   { id: 'deepseek', label: 'DeepSeek 官方', base: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  { id: 'openai', label: 'OpenAI（ChatGPT）', base: 'https://api.openai.com/v1', model: 'gpt-5.4-mini' },
   { id: 'doubao', label: '豆包（火山方舟）', base: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seed-2-1-pro-260915' },
   { id: 'zhipu', label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
   { id: 'dashscope', label: '阿里云百炼（通义千问）', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
