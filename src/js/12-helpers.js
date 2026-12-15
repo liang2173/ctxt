@@ -78,7 +78,7 @@ function switchTab(name) {
       if (examState.submitted) showExamResultCard();
       else { showExamCard(); renderExamQuestion(); }
     }
-    else if (drillState && drillKp()) { showDrillCard(); renderDrillQuestion(); }
+    else if (drillState && drillKp()) { if (drillState.finished) showDrillDone(); else { showDrillCard(); renderDrillQuestion(); } }
     else { drillState = null; document.getElementById('drillCard').style.display = 'none'; document.getElementById('drillDone').style.display = 'none'; document.getElementById('examCard').style.display = 'none'; document.getElementById('examResult').style.display = 'none'; document.getElementById('drillListCard').style.display = ''; renderDrillList(); }
   }
   if (name === 'settings') {

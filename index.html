@@ -39,7 +39,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .topbar-stat .lbl { font-size: .7rem; color: var(--text-muted); }
 
 /* Layout */
-.app-body { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+.app-body { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
 
 /* Tabs */
 .tabs { display: flex; gap: 4px; background: var(--card); border-radius: var(--radius); padding: 4px; margin-bottom: 24px; box-shadow: var(--shadow); }
@@ -48,7 +48,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .tab-btn.active { background: var(--primary); color: #fff; }
 
 /* Cards */
-.card { background: var(--card); border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 2rem; box-shadow: var(--shadow); margin-bottom: 20px; }
 .card-header { margin-bottom: 20px; }
 .card-title { font-size: 1.1rem; font-weight: 600; }
 
@@ -96,7 +96,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 /* Options */
 .options-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
 .option-btn { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: pointer; font-size: 1rem; transition: all .15s; text-align: left; color: var(--text); }
-.option-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+.option-btn:hover { border-color: #cbd5e1; background: #fbfcfe; box-shadow: 0 2px 8px rgba(15,23,42,.05); }
 .option-btn .opt-letter { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bg); font-weight: 700; font-size: .85rem; flex-shrink: 0; }
 .option-btn.correct { border-color: var(--success); background: var(--success-light); }
 .option-btn.correct .opt-letter { background: var(--success); color: #fff; }
@@ -273,7 +273,15 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 @keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
 
 /* Responsive */
-.page-footer { text-align: center; padding: 24px 16px 32px; font-size: .75rem; color: var(--text-muted); max-width: 720px; margin: 0 auto; line-height: 1.6; }
+.page-footer { text-align: center; padding: 24px 16px 32px; font-size: .75rem; color: var(--text-muted); max-width: 960px; margin: 0 auto; line-height: 1.6; }
+
+/* 宽屏：版面放宽的同时把基准字号一起放大，避免「框大了字还那么小」 */
+@media (min-width: 1280px) { html { font-size: 17px; } }
+@media (min-width: 1600px) { html { font-size: 18px; } }
+@media (min-width: 1440px) {
+  .app-body, .page-footer { max-width: 1040px; }
+  .topbar-center { max-width: 560px; }
+}
 
 @media (max-width: 600px) {
   .topbar { padding: 0 12px; height: 50px; }
@@ -349,6 +357,38 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .drill-title { font-size: .92rem; font-weight: 600; margin-bottom: 4px; }
 .drill-meta { font-size: .78rem; color: var(--text-muted); }
 .drill-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.drill-bar { height: 6px; margin-top: 8px; }
+#drillActions { justify-content: flex-end; }
+.drill-pos-retry { color: var(--warning); font-weight: 600; }
+
+/* 深度解析（按需调用，生成后存本地） */
+.qa-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.qa-tip { font-size: .76rem; color: var(--text-muted); }
+.qa-warn { color: var(--warning); }
+.qa-panel { margin-top: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; }
+.qa-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.qa-panel-meta { font-size: .74rem; color: var(--text-muted); }
+.qa-panel-body { font-size: .9rem; line-height: 1.8; white-space: pre-wrap; color: var(--text); }
+.qa-link { background: none; border: none; padding: 0; font-size: .74rem; color: var(--primary); cursor: pointer; font-family: inherit; }
+.qa-link:hover { text-decoration: underline; }
+.qa-confirm { text-align: center; padding: 26px 24px; max-width: 420px; }
+.qa-confirm h3 { font-size: 1.05rem; margin: 12px 0 8px; }
+.qa-confirm p { font-size: .85rem; color: var(--text-secondary); line-height: 1.75; margin-bottom: 18px; }
+.qa-panel-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.qa-chat { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.qa-chat-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.qa-msg { max-width: 86%; padding: 8px 12px; border-radius: 10px; font-size: .86rem; line-height: 1.7; white-space: pre-wrap; }
+.qa-msg.me { align-self: flex-end; background: var(--primary-light, #eef2ff); color: var(--text); }
+.qa-msg.ai { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+.qa-msg.qa-err { color: var(--danger); border-color: var(--danger); }
+.qa-chat-note { font-size: .74rem; color: var(--warning); margin-bottom: 6px; }
+.qa-chat-empty { font-size: .8rem; color: var(--text-muted); padding: 4px 2px; }
+.qa-chat-input { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+.qa-chat-input textarea { flex: 1; min-height: 46px; max-height: 120px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .86rem; font-family: inherit; resize: vertical; }
+@media (max-width: 640px) {
+  .qa-panel { padding: 12px 13px; }
+  .qa-panel-body { font-size: .88rem; }
+}
 #drillBody .question-text { margin-bottom: 12px; }
 #drillBody .options-list { display: flex; flex-direction: column; }
 #drillBody textarea { width: 100%; min-height: 90px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .9rem; font-family: inherit; resize: vertical; }
@@ -378,8 +418,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .options-list > .option-btn { width: 100%; }
 #examBody .options-list { display: flex; flex-direction: column; }
 #drillBody .q-images, #examBody .q-images { margin: 8px 0 14px; }
-.option-btn.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.option-btn.selected .opt-letter { background: var(--primary); color: #fff; }
+.option-btn.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.option-btn.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 
 /* ── 模拟考试 ── */
 .exam-sheet { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
@@ -476,7 +516,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
     <h2 style="margin-bottom:8px;" id="emptyTitle">还没有题目</h2>
     <p style="color:var(--text-secondary);margin-bottom:8px;" id="emptyDesc">上传知识点文档或粘贴文本，让 AI 帮你生成题目</p>
     <p style="color:var(--text-muted);font-size:.82rem;margin-bottom:12px;" id="emptyTip">💡 做题是为了记忆，不是为了做对。选对不是终点——试着在脑子里复述一遍完整的定义。</p>
-    <div id="emptySetupGuide" style="display:none;text-align:left;max-width:360px;margin:0 auto 16px;background:var(--primary-light);border-radius:8px;padding:16px;font-size:.82rem;line-height:1.8;"></div>
+    <div id="emptySetupGuide" style="display:none;text-align:left;max-width:560px;margin:0 auto 16px;background:var(--primary-light);border-radius:8px;padding:16px;font-size:.82rem;line-height:1.8;"></div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
       <button class="btn btn-primary btn-lg" onclick="switchTab('bank')" id="emptyBtn">去导入题目</button>
       <button class="btn btn-lg" onclick="switchTab('drill')" id="emptyDrillBtn" style="display:none;background:#fff;border:1px solid var(--border);">🎯 去练导入的题库</button>
@@ -542,6 +582,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
     </div>
 
     <!-- Post-answer actions -->
+    <div id="studyQa" data-qa-host style="margin-top:4px;"></div>
     <div class="btn-row" id="postActions" style="display:none;">
       <button class="btn btn-lg btn-primary" id="nextBtn" onclick="nextQuestion()">下一题 →</button>
       <button class="btn btn-ghost" onclick="killCurrent()">🔪 斩杀</button>
@@ -566,7 +607,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 
   <div class="card" id="drillCard" style="display:none;">
     <div id="drillHead" style="margin-bottom:12px;"></div>
-    <div id="drillBody"></div>
+    <div id="drillBody" data-qa-host></div>
     <div id="drillFeedback" class="feedback" style="display:none;margin-top:12px;"></div>
     <div id="drillActions" class="btn-row" style="margin-top:12px;"></div>
   </div>
@@ -887,6 +928,19 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+
+// 自动备份的文件名：一眼看出是哪个项目、什么时候存的（比 iso 时间戳好认）
+function backupFileName(projectName, when) {
+  const d = when || new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const safe = String(projectName || '未命名项目')
+    .replace(/[\\/:*?"<>|\s]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32) || '未命名项目';
+  return 'AI智记题库备份_' + safe + '_' +
+    d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' +
+    pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+}
 
 // ──────────────────────────────────────
 // 1.5 图片库：与主数据分开存，避免每次答题都序列化几 MB 的 base64
@@ -2040,8 +2094,8 @@ const PROF_CSS = `
 .badge-shared { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 .badge-cloze { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 .option-btn.multi-opt { position: relative; }
-.option-btn.multi-opt.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.option-btn.multi-opt.selected .opt-letter { background: var(--primary); color: #fff; }
+.option-btn.multi-opt.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.option-btn.multi-opt.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 .option-btn.missed { border-color: var(--warning, #f59e0b); box-shadow: 0 0 0 2px rgba(245,158,11,.25); }
 .multi-hint { font-size: .78rem; color: var(--text-muted); margin: 2px 0 8px; }
 .shared-note { display:inline-block; font-size:.72rem; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; border-radius:10px; padding:1px 8px; margin-bottom:6px; }
@@ -2053,8 +2107,8 @@ const PROF_CSS = `
 .shared-sub-text { font-size: .9rem; line-height: 1.6; margin-bottom: 6px; }
 .shared-sub-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .shared-sub-btns .option-btn { padding: 5px 12px; min-width: 44px; font-size: .85rem; }
-.shared-sub-btns .option-btn.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.shared-sub-btns .option-btn.selected .opt-letter { background: var(--primary); color: #fff; }
+.shared-sub-btns .option-btn.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.shared-sub-btns .option-btn.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 /* 题组式完型填空：每空一组选项，按钮上带选项原文，自适应列数且等宽 */
 .cloze-sub .shared-sub-text { font-weight: 600; }
 .cloze-opts { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 6px; }
@@ -2865,10 +2919,12 @@ function updateTopBar() {
   const p = proj();
   const activeBatch = p.activeBatch || 1;
   // Current batch progress (primary bar)
-  const batchKPs = p.kps.filter(k => !k.hidden && (k.batch || 1) === activeBatch);
+  // 练习组（drill）不进这条：它们没有"掌握"这一说，混进来会让分母永远清不掉
+  const batchSource = p.kps.filter(k => !k.hidden && !k.drill);
+  const batchKPs = batchSource.filter(k => (k.batch || 1) === activeBatch);
   const batchMastered = batchKPs.filter(k => k.currentLevel === 'mastered').length;
   const batchTotal = batchKPs.length;
-  const maxBatch = Math.max(...p.kps.map(k => k.batch || 1), 1);
+  const maxBatch = Math.max(...batchSource.map(k => k.batch || 1), 1);
   const batchLabel = maxBatch > 1 ? `第${activeBatch}/${maxBatch}批` : '';
   document.getElementById('progressText').textContent = batchTotal > 0 ? `${batchLabel} ${batchMastered}/${batchTotal}` : '0/0';
   document.getElementById('progressFill').style.width = batchTotal > 0 ? `${(batchMastered / batchTotal) * 100}%` : '0%';
@@ -3022,6 +3078,7 @@ function renderStudy() {
   document.getElementById('qBadge').className = 'question-type-badge';
   document.getElementById('qLevel').textContent = '';
   document.getElementById('qTags').innerHTML = '';
+  if (typeof qaClearHosts === 'function') qaClearHosts();
   const sharedBox = document.getElementById('qSharedNote');
   if (sharedBox) { sharedBox.innerHTML = ''; sharedBox.style.display = 'none'; }
 
@@ -3748,6 +3805,8 @@ function showFeedback(isCorrect, explanation, answer, tier) {
       </div>
     </div>`;
   }
+  // 答完才给「深度解析」，和练习页同一套
+  if (typeof qaMount === 'function' && data.currentQuestion) qaMount(data.currentQuestion, 'studyQa');
 }
 
 function togglePreCheckOriginal() {
@@ -5153,7 +5212,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'quiz-all-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.href = url; a.download = backupFileName('全部项目', new Date());
   a.click();
   URL.revokeObjectURL(url);
   toast('全部项目已导出，请妥善保存此文件', 'success');
@@ -5166,8 +5225,7 @@ function exportCurrentProject() {
   const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = p.name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 30);
-  a.href = url; a.download = 'quiz-' + safeName + '-' + new Date().toISOString().slice(0,10) + '.json';
+  a.href = url; a.download = backupFileName(p.name, new Date());
   a.click();
   URL.revokeObjectURL(url);
   toast('"' + p.name + '" 已导出（不含其他项目进度）', 'success');
@@ -5385,8 +5443,8 @@ function autoBackup() {
     const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const ts = new Date().toISOString().slice(0,16).replace(/:/g,'-');
-    a.href = url; a.download = 'quiz-autobackup-' + ts + '.json';
+    const cur = data.projects.find(p => p.id === data.activeProjectId) || data.projects[0];
+    a.href = url; a.download = backupFileName(cur && cur.name, new Date());
     a.click();
     URL.revokeObjectURL(url);
   } catch(e) { /* silent fail */ }
@@ -5639,7 +5697,7 @@ function switchTab(name) {
       if (examState.submitted) showExamResultCard();
       else { showExamCard(); renderExamQuestion(); }
     }
-    else if (drillState && drillKp()) { showDrillCard(); renderDrillQuestion(); }
+    else if (drillState && drillKp()) { if (drillState.finished) showDrillDone(); else { showDrillCard(); renderDrillQuestion(); } }
     else { drillState = null; document.getElementById('drillCard').style.display = 'none'; document.getElementById('drillDone').style.display = 'none'; document.getElementById('examCard').style.display = 'none'; document.getElementById('examResult').style.display = 'none'; document.getElementById('drillListCard').style.display = ''; renderDrillList(); }
   }
   if (name === 'settings') {
@@ -5956,7 +6014,8 @@ function drillGroupStats(kp) {
   const wrong = all.filter(x => !x.q.needsAnswer && x.q.lastWrong).length;
   const partial = all.filter(x => !x.q.needsAnswer && !x.q.lastWrong && x.q.lastPartial).length;
   const tried = all.filter(x => (x.q.tries || 0) > 0).length;
-  return { total: all.length, pending, wrong, partial, tried, rounds: kp.drillRounds || 0 };
+  const untried = all.filter(x => !x.q.needsAnswer && !((x.q.tries || 0) > 0)).length;
+  return { total: all.length, pending, wrong, partial, tried, untried, rounds: kp.drillRounds || 0 };
 }
 
 // ── 列表 ──
@@ -5972,14 +6031,24 @@ function renderDrillList() {
     const s = drillGroupStats(kp);
     const hist = (kp.examHistory || []);
     const lastExam = hist.length ? hist[hist.length - 1] : null;
+    const snap = drillSavedSession(kp.id, 'seq');
+    const prog = drillSnapProgress(snap);
+    const resumeDone = prog.done;
+    const resumeQty = prog.total;
+    const answerableTotal = Math.max(0, s.total - s.pending);
     const badges = [
       `${s.total} 题`,
+      `已做 ${s.tried}/${answerableTotal}`,
       s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过',
       s.wrong ? `<span style="color:var(--danger);">错题 ${s.wrong}</span>` : '',
       s.partial ? `<span style="color:var(--warning);">部分对 ${s.partial}</span>` : '',
       s.pending ? `<span class="ex-badge pending">待补答案 ${s.pending}</span>` : '',
       lastExam ? `上次模考 ${fmtScore(lastExam.score)}/${fmtScore(lastExam.full)} 分` : ''
     ].filter(Boolean).join(' · ');
+    const startTitle = resumeDone > 0
+      ? `接着上次的进度（本轮已过 ${resumeDone}/${resumeQty} 题）往下练；想从第 1 题重来，进练习后点「↺ 从头」`
+      : '按熟练度顺序刷这一组：上次错的先出现，没做过的其次，全对的放最后';
+    const startLabel = resumeDone > 0 ? `▶ 接着练（${resumeDone}/${resumeQty}）` : '▶ 练这组';
     return `
       <div class="drill-item">
         <div class="drill-info">
@@ -5987,26 +6056,138 @@ function renderDrillList() {
           <div class="drill-meta">${badges}</div>
         </div>
         <div class="drill-btns">
-          <button class="btn btn-sm btn-primary" onclick="startDrill('${kp.id}','seq')">▶ 练这组</button>
+          <button class="btn btn-sm btn-primary" onclick="startDrill('${kp.id}','seq')" title="${startTitle}">${startLabel}</button>
           <button class="btn btn-sm" onclick="startExam('${kp.id}')" title="整份原题重做：计时、交卷、算总分">📝 模拟考试</button>
-          ${s.wrong ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','wrong')">🔁 只练错题</button>` : ''}
-          ${(s.wrong + s.partial) ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','weak')">🎯 只练没全对的</button>` : ''}
-          <button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','random')">🔀 随机</button>
-          <button class="btn btn-sm btn-ghost" onclick="viewKPQuestions('${kp.id}')">查看题目</button>
+          ${s.wrong ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','wrong')" title="只刷这一组里做错过的题">🔁 只练错题</button>` : ''}
+          ${(s.wrong + s.partial) ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','weak')" title="只刷做错或没全对的题，全对的跳过">🎯 只练没全对的</button>` : ''}
+          <button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','random')" title="打乱题目顺序再刷，防止靠位置记住答案">🔀 乱序</button>
+          <button class="btn btn-sm btn-ghost" onclick="viewKPQuestions('${kp.id}')" title="查看这一组所有题目和参考答案">查看题目</button>
         </div>
       </div>`;
   }).join('');
 }
 
 // ── 开始一轮 ──
-// 顺序：上一轮全错的排最前，其次是部分对的，最后是全对的（组内保持原题顺序）
-// —— 这就是"熟练度"：全错出现得最多，部分对次之，全对最少
-function drillSortByTier(list) {
-  const rank = x => (x.q.lastWrong ? 0 : x.q.lastPartial ? 1 : 2);
-  return list.map((x, i) => ({ x, i })).sort((a, b) => (rank(a.x) - rank(b.x)) || (a.i - b.i)).map(o => o.x);
+// 熟练度分层：0 上次做错 → 1 上次没全对 → 2 还没做过 → 3 上次全对
+// 「没做过」不算「会了」：排在会的前面，否则只刷了一半也会被当成全掌握
+function drillTierRank(q) {
+  if (!q) return 2;
+  if (q.lastWrong) return 0;
+  if (q.lastPartial) return 1;
+  if (!((q.tries || 0) > 0)) return 2;
+  return 3;
 }
 
-function startDrill(kpId, mode) {
+function drillSortByTier(list) {
+  return list.map((x, i) => ({ x, i }))
+    .sort((a, b) => (drillTierRank(a.x.q) - drillTierRank(b.x.q)) || (a.i - b.i))
+    .map(o => o.x);
+}
+
+// ── 练习进度存档：退出 / 关掉页面后，下次点「接着练」从上次那一题往下走 ──
+function drillSessionMap() {
+  const p = proj();
+  if (!p.drillSessions || typeof p.drillSessions !== 'object' || Array.isArray(p.drillSessions)) p.drillSessions = {};
+  return p.drillSessions;
+}
+
+function drillSessionKey(kpId, mode) {
+  return String(kpId) + '|' + (mode || 'seq');
+}
+
+function drillSavedSession(kpId, mode) {
+  return drillSessionMap()[drillSessionKey(kpId, mode)] || null;
+}
+
+// 把当前这一轮压成纯数据（题目按 id 记，别存整道题）
+function drillSessionSnapshot(st) {
+  if (!st || !Array.isArray(st.list) || !st.list.length) return null;
+  return {
+    kpId: st.kpId,
+    mode: st.mode || 'seq',
+    ids: st.list.map(x => ({ id: x.q && x.q.id, type: x.type, retry: !!x.retry, orig: x.orig })),
+    idx: st.idx || 0,
+    answered: !!st.answered,
+    covered: (st.covered || []).slice(),
+    wrongIds: (st.wrongIds || []).slice(),
+    partialIds: (st.partialIds || []).slice(),
+    baseCount: st.baseCount || st.list.length,
+    retries: st.retries || 0,
+    savedAt: Date.now()
+  };
+}
+
+// 存档里的本轮进度：done 是"过掉的不同的题"，total 是这一轮要过的题数（重做不算）
+function drillSnapProgress(snap) {
+  const ids = (snap && Array.isArray(snap.ids)) ? snap.ids : [];
+  const total = Number(snap && snap.baseCount) || ids.filter(x => !x.retry).length;
+  let done = 0;
+  if (snap && Array.isArray(snap.covered)) {
+    done = snap.covered.length;
+  } else if (ids.length) {
+    // 老存档没存 covered：按停下的位置往前数还没重做的题
+    const upto = Math.max(0, Math.min(Number(snap.idx) || 0, ids.length - 1)) + (snap.answered ? 1 : 0);
+    done = ids.slice(0, upto).filter(x => !x.retry).length;
+  }
+  return { done, total };
+}
+
+// 存档 → 可继续的练习状态；题目对不上（重新导入过、题被删）就返回 null
+function drillSessionRestore(snap, kp) {
+  if (!snap || !kp || !Array.isArray(snap.ids) || !snap.ids.length) return null;
+  const byId = new Map();
+  ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+    (kp.questions[t] || []).forEach(q => { if (q && q.id) byId.set(q.id, { type: t, q }); });
+  });
+  const list = [];
+  for (let i = 0; i < snap.ids.length; i++) {
+    const it = snap.ids[i] || {};
+    const hit = byId.get(it.id);
+    if (!hit) return null;
+    list.push({ type: hit.type, q: hit.q, retry: !!it.retry, orig: typeof it.orig === 'number' ? it.orig : i });
+  }
+  const last = list.length - 1;
+  const rawIdx = Math.max(0, Math.min(Number(snap.idx) || 0, last));
+  const startIdx = snap.answered ? Math.min(rawIdx + 1, last) : rawIdx;
+  return {
+    kpId: kp.id,
+    mode: snap.mode || 'seq',
+    list,
+    idx: startIdx,
+    covered: Array.isArray(snap.covered) ? snap.covered.slice() : [],
+    wrongIds: Array.isArray(snap.wrongIds) ? snap.wrongIds.slice() : [],
+    partialIds: Array.isArray(snap.partialIds) ? snap.partialIds.slice() : [],
+    answered: false,
+    baseCount: snap.baseCount || list.length,
+    retries: Number(snap.retries) || 0,
+    resumed: true,
+    resumeAt: (typeof list[rawIdx].orig === 'number' ? list[rawIdx].orig : rawIdx) + 1
+  };
+}
+
+function drillSaveProgress(persist) {
+  const st = drillState;
+  if (!st) return;
+  const snap = drillSessionSnapshot(st);
+  if (!snap) return;
+  drillSessionMap()[drillSessionKey(st.kpId, st.mode)] = snap;
+  if (persist !== false) saveData(data);
+}
+
+function drillDropProgress(kpId, mode) {
+  const m = drillSessionMap();
+  if (mode) { delete m[drillSessionKey(kpId, mode)]; return; }
+  const head = String(kpId) + '|';
+  Object.keys(m).forEach(k => { if (k.indexOf(head) === 0) delete m[k]; });
+}
+
+// 真做过题才算有进度（刚打开又退出，不留档）
+function drillHasProgress(st) {
+  if (!st || st.finished) return false;
+  return st.idx > 0 || !!st.answered || (st.wrongIds || []).length > 0 || (st.partialIds || []).length > 0;
+}
+
+function startDrill(kpId, mode, opts) {
   // 从模拟作业切回练习：先把卷面收掉
   if (examState) {
     if (examState.timer) clearInterval(examState.timer);
@@ -6018,21 +6199,51 @@ function startDrill(kpId, mode) {
   }
   const kp = proj().kps.find(k => k.id === kpId);
   if (!kp) return;
+  const m = mode || 'seq';
+  const fresh = !!(opts && opts.fresh);
+  if (fresh) drillDropProgress(kpId, m);
+
+  // 上次没练完：接着上次那一题（题目对不上就把旧档作废，按新题重来）
+  if (!fresh) {
+    const snap = drillSavedSession(kpId, m);
+    if (snap) {
+      const resumed = drillSessionRestore(snap, kp);
+      if (resumed) {
+        drillState = resumed;
+        showDrillCard();
+        renderDrillQuestion();
+        return;
+      }
+      drillDropProgress(kpId, m);
+    }
+  }
+
   let list = drillAnswerable(kp);
-  if (mode === 'wrong') list = list.filter(x => x.q.lastWrong);
-  if (mode === 'weak') list = list.filter(x => x.q.lastWrong || x.q.lastPartial);
+  if (m === 'wrong') list = list.filter(x => x.q.lastWrong);
+  if (m === 'weak') list = list.filter(x => x.q.lastWrong || x.q.lastPartial);
   if (list.length === 0) {
-    toast(mode === 'wrong' ? '这组没有错题' : mode === 'weak' ? '这组没有没全对的题' : '这组还没有能刷的题（可能都待补答案）', 'error');
+    toast(m === 'wrong' ? '这组没有错题' : m === 'weak' ? '这组没有没全对的题' : '这组还没有能刷的题（可能都待补答案）', 'error');
     return;
   }
-  if (mode === 'random') shuffle(list);
-  else if (!mode || mode === 'seq') list = drillSortByTier(list);
-  drillState = { kpId, list, idx: 0, mode: mode || 'seq', wrongIds: [], partialIds: [], answered: false, baseCount: list.length, retries: 0 };
+  if (m === 'random') shuffle(list);
+  else if (m === 'seq') list = drillSortByTier(list);
+  // 题号在开轮时定死：重做题沿用原题号，不会把"第几题"顶乱
+  list.forEach((x, i) => { x.orig = i; });
+  drillState = { kpId, list, idx: 0, mode: m, wrongIds: [], partialIds: [], answered: false, baseCount: list.length, retries: 0, covered: [] };
   showDrillCard();
   renderDrillQuestion();
 }
 
+// 清掉这次进度，从第 1 题重来
+function drillRestart() {
+  const st = drillState;
+  if (!st) return;
+  drillDropProgress(st.kpId, st.mode);
+  startDrill(st.kpId, st.mode, { fresh: true });
+}
+
 function exitDrill() {
+  if (drillHasProgress(drillState)) drillSaveProgress();
   drillState = null;
   document.getElementById('drillCard').style.display = 'none';
   document.getElementById('drillDone').style.display = 'none';
@@ -6046,6 +6257,12 @@ function showDrillCard() {
   document.getElementById('drillCard').style.display = '';
 }
 
+function showDrillDone() {
+  document.getElementById('drillListCard').style.display = 'none';
+  document.getElementById('drillCard').style.display = 'none';
+  document.getElementById('drillDone').style.display = '';
+}
+
 function drillKp() {
   return drillState ? proj().kps.find(k => k.id === drillState.kpId) : null;
 }
@@ -6056,16 +6273,27 @@ function renderDrillQuestion() {
   if (!st || !kp) { exitDrill(); return; }
   const cur = st.list[st.idx];
   const q = cur.q;
+  const total = st.baseCount || st.list.length;
+  const done = (st.covered || []).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const origNo = (typeof cur.orig === 'number' ? cur.orig : st.idx) + 1;
+  const posText = cur.retry ? `↻ 重做 · 原第 ${origNo} 题` : `第 ${origNo} 题`;
+  const modeText = st.mode === 'wrong' ? ' · 只练错题' : st.mode === 'random' ? ' · 乱序' : st.mode === 'weak' ? ' · 只练没全对的' : '';
 
   document.getElementById('drillHead').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:.82rem;color:var(--text-secondary);">
         <strong>${escapeHtml(kp.content || '练习组')}</strong>
-        · 第 ${st.idx + 1}/${st.list.length} 题
-        ${st.mode === 'wrong' ? ' · 只练错题' : st.mode === 'random' ? ' · 随机' : ''}
+        · <span class="${cur.retry ? 'drill-pos-retry' : ''}">${posText}</span>
+        · <span id="drillProgText">进度 ${done}/${total}</span>${modeText}
       </div>
-      <button class="btn btn-sm btn-ghost" onclick="exitDrill()">退出练习</button>
-    </div>`;
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn btn-sm btn-ghost" onclick="drillRestart()" title="清掉这次进度，从第 1 题重新开始">↺ 从头</button>
+        <button class="btn btn-sm btn-ghost" onclick="exitDrill()">退出练习</button>
+      </div>
+    </div>
+    <div class="progress-bar drill-bar" id="drillProgBar" title="本轮已过 ${done} 题，共 ${total} 题（答错的题会隔几道插回来重做，不重复占名额）"><div class="progress-fill" id="drillProgFill" style="width:${pct}%"></div></div>
+    ${st.resumed ? `<div style="font-size:.78rem;color:var(--text-muted);margin-top:6px;">⏸ 接着上次的进度往下练（上次停在第 ${st.resumeAt} 题）</div>` : ''}`;
 
   const fb = document.getElementById('drillFeedback');
   fb.className = 'feedback';
@@ -6087,15 +6315,35 @@ function renderDrillQuestion() {
   }
 }
 
+// 答完一题就把题头的进度推一格（重做不算新题）
+function updateDrillProgressUi() {
+  const st = drillState;
+  if (!st) return;
+  const total = st.baseCount || st.list.length;
+  const done = (st.covered || []).length;
+  const txt = document.getElementById('drillProgText');
+  if (txt) txt.textContent = `进度 ${done}/${total}`;
+  const fill = document.getElementById('drillProgFill');
+  if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  const bar = document.getElementById('drillProgBar');
+  if (bar) bar.title = `本轮已过 ${done} 题，共 ${total} 题（答错的题会隔几道插回来重做，不重复占名额）`;
+}
+
 // ── 作答 ──
 // tier：'full' 全对 / 'partial' 部分对 / 'wrong' 全错
-// 熟练度映射：全错 → 进错题 + 本轮末尾再出现一次；部分对 → 进"没全对"列表，下一轮排前面；全对 → 不进任何列表
+// 熟练度映射：全错 → 进错题 + 隔几道再插回来重做；部分对 → 进"没全对"列表，下一轮排前面；全对 → 不进任何列表
 function drillRecord(q, isCorrect, tier) {
   const t = tier || (isCorrect ? 'full' : 'wrong');
   masteryRecord(q, t);   // 熟练度与全局统计：和模拟作业共用
 
   const st = drillState;
   if (st) {
+    const cur = st.list[st.idx];
+    // 本轮进度：只数"不同的题"，重做不重复占名额
+    if (cur && !cur.retry && cur.orig !== undefined) {
+      if (!Array.isArray(st.covered)) st.covered = [];
+      if (!st.covered.includes(cur.orig)) st.covered.push(cur.orig);
+    }
     const rm = id => {
       let i = st.wrongIds.indexOf(id); if (i >= 0) st.wrongIds.splice(i, 1);
       i = st.partialIds.indexOf(id); if (i >= 0) st.partialIds.splice(i, 1);
@@ -6103,15 +6351,29 @@ function drillRecord(q, isCorrect, tier) {
     rm(q.id);
     if (t === 'wrong' && !st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
     if (t === 'partial' && !st.partialIds.includes(q.id)) st.partialIds.push(q.id);
-    // 全错的题当场重做：本轮末尾再排一次（重做时不再重复排队）
-    const cur = st.list[st.idx];
+    // 答错的题：隔几道再插回来重做（不是攒到最后统一做；同一题本轮只插一次）
     if (t === 'wrong' && cur && !cur.retry && !st.list.some(x => x.q === q && x.retry)) {
-      st.list.push({ type: cur.type, q, retry: true });
+      st.list.splice(drillRetryPos(st.idx, st.list.length), 0, { type: cur.type, q, retry: true, orig: cur.orig });
       st.retries = (st.retries || 0) + 1;
     }
   }
+  updateDrillProgressUi();
+  // 已判分，题面里的「提交 / 我忘了」再留着只会误点，直接撤掉
+  document.querySelectorAll('#drillBody .drill-submit-row').forEach(r => r.remove());
+  // 答完才给「深度解析」（没作答就给等于剧透）
+  if (typeof qaMount === 'function') qaMount(q);
   saveData(data);
   updateTopBar();
+}
+
+// 答错的题插回队列的位置：隔 2 道起，最多隔 8 道（题多时向后随机的范围也大些），快到队尾就落在队尾
+function drillRetryGap(total) {
+  const span = Math.max(2, Math.min(8, Math.round((total || 0) * 0.15)));
+  return 2 + Math.floor(Math.random() * span);
+}
+
+function drillRetryPos(idx, total) {
+  return Math.min(total, idx + 1 + drillRetryGap(total));
 }
 
 function drillFeedbackHtml(isCorrect, q, answerText, tier) {
@@ -6125,7 +6387,7 @@ function drillFeedbackHtml(isCorrect, q, answerText, tier) {
   const rate = (q.tries || 0) > 0 ? Math.round((q.correct || 0) / q.tries * 100) : 0;
   html += `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px;">这道题你已做 ${q.tries || 0} 次，正确率 ${rate}%</div>`;
   if (t === 'partial') html += `<div class="tier-note">没全对：这道题下一轮会排在前面（比全对多出现，比全错少）。</div>`;
-  if (t === 'wrong') html += `<div class="tier-note">答错了：这道题会在本轮末尾再出现一次。</div>`;
+  if (t === 'wrong') html += `<div class="tier-note">答错了：这道题会隔几道插回来重做一次。</div>`;
   return html;
 }
 
@@ -6139,6 +6401,7 @@ function drillShowFeedback(isCorrect, q, answerText, tier) {
   document.getElementById('drillActions').innerHTML = `
     <button class="btn btn-primary" onclick="drillNext()">${last ? '完成这一轮' : '下一题 →'}</button>`;
   drillState.answered = true;
+  drillSaveProgress();
 }
 
 function drillChoose(letter) {
@@ -6225,6 +6488,7 @@ function drillSubmit(isForgot) {
       <button class="btn btn-primary" onclick="drillSelfAssess(true)">我答对了</button>
       <button class="btn btn-ghost" onclick="drillSelfAssess(false)">我答错了</button>`;
     st.answered = true;
+    drillSaveProgress();
     return;
   }
 
@@ -6402,6 +6666,7 @@ function drillSelfAssess(ok) {
     dropFrom(q.id);
     if (!st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
   }
+  drillSaveProgress(false);
   saveData(data);
   updateTopBar();
   const last = st.idx >= st.list.length - 1;
@@ -6417,7 +6682,9 @@ function drillNext() {
   if (!st) return;
   if (st.idx < st.list.length - 1) {
     st.idx++;
+    st.resumed = false;
     renderDrillQuestion();
+    drillSaveProgress();
     return;
   }
   drillFinishRound();
@@ -6428,6 +6695,8 @@ function drillFinishRound() {
   const st = drillState;
   const kp = drillKp();
   if (!st || !kp) { exitDrill(); return; }
+  st.finished = true;
+  drillDropProgress(kp.id, st.mode);   // 这一轮练完了，不留"接着练"的档
   kp.drillRounds = (kp.drillRounds || 0) + 1;
   saveData(data);
 
@@ -6442,7 +6711,7 @@ function drillFinishRound() {
   const box = document.getElementById('drillDone');
   box.style.display = '';
   const parts = [`本轮 ${st.baseCount || st.list.length} 题`];
-  if (retries) parts.push(`答错的当场重做 ${retries} 次`);
+  if (retries) parts.push(`答错的隔几道插回来重做 ${retries} 次`);
   parts.push(wrongNow ? `还错 ${wrongNow} 道` : '没有全错的题');
   if (partialNow) parts.push(`部分对 ${partialNow} 道`);
   parts.push(`组内错题 ${s.wrong} 道`);
@@ -6451,12 +6720,12 @@ function drillFinishRound() {
     <p style="color:var(--text-secondary);font-size:.9rem;margin-bottom:12px;">
       ${escapeHtml(kp.content || '练习组')} · 第 ${kp.drillRounds} 轮 · ${parts.join(' · ')}
     </p>
-    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">下一轮会先出没全对的题（全错 → 部分对 → 全对）。</p>
+    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">这组已做 ${s.tried}/${Math.max(0, s.total - s.pending)} 题。下一轮会先出错过的、没全对的、还没做过的（全错 → 部分对 → 没做过 → 全对）。</p>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="startDrill('${kp.id}','seq')">🔁 再刷一遍</button>
       ${wrongNow ? `<button class="btn" onclick="startDrill('${kp.id}','wrong')">只练本轮错题（${wrongNow}）</button>` : ''}
       ${(wrongNow + partialNow) ? `<button class="btn" onclick="startDrill('${kp.id}','weak')">只练没全对的（${wrongNow + partialNow}）</button>` : ''}
-      <button class="btn btn-ghost" onclick="startDrill('${kp.id}','random')">🔀 随机再刷</button>
+      <button class="btn btn-ghost" onclick="startDrill('${kp.id}','random')" title="打乱题目顺序再刷一遍">🔀 乱序再刷</button>
       ${nextKp ? `<button class="btn btn-ghost" onclick="startDrill('${nextKp.id}','seq')">下一组 →</button>` : ''}
       <button class="btn btn-ghost" onclick="exitDrill()">返回列表</button>
     </div>`;
@@ -6471,6 +6740,7 @@ function resetDrill(kpId) {
     (kp.questions[t] || []).forEach(q => { q.tries = 0; q.correct = 0; q.lastWrong = false; q.lastPartial = false; q.partial = 0; });
   });
   kp.drillRounds = 0;
+  drillDropProgress(kpId);
   saveData(data);
   renderBank();
   renderDrillList();
@@ -8805,7 +9075,7 @@ function questionBodyHtml(q, o) {
       </div>`;
     });
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -8825,7 +9095,7 @@ function questionBodyHtml(q, o) {
       </div>`;
     });
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -8837,7 +9107,7 @@ function questionBodyHtml(q, o) {
         <span class="opt-letter">${letters[i]}</span><span>${escapeHtml(normOptionText(o2))}</span>
       </button>`).join('') + '</div>';
     if (multi && !exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -8854,7 +9124,7 @@ function questionBodyHtml(q, o) {
       html += `<div class="input-wrap"><input type="text" id="${ns}Text" placeholder="输入答案..." autocomplete="off"${oninput}></div>`;
     }
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -8868,7 +9138,7 @@ function questionBodyHtml(q, o) {
       html += `<div class="input-wrap"><textarea id="${ns}Area" placeholder="先自己写一遍，再看参考答案"${oninput}></textarea></div>`;
     }
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">提交并看答案</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -9432,6 +9702,7 @@ function startExam(kpId) {
   const list = drillAllQuestions(kp).filter(x => !x.q.needsAnswer);
   if (!list.length) { toast('这组没有能判分的题（可能都待补答案）', 'error'); return; }
   if (examState && examState.timer) clearInterval(examState.timer);
+  if (drillState && drillHasProgress(drillState)) drillSaveProgress();   // 去考试前把练习进度留住
   drillState = null;
   examState = {
     kpId, list, idx: 0, answers: {},
@@ -9892,6 +10163,377 @@ function examSelfCustom(qId) {
   window.scrollTo(0, y);
 }
 
+
+// ═══ src/js/17-qa.js ═══
+// ── 17. 单题深度解析（按需调用）──
+// 只有点了「深度解析」并确认，才发一次请求；解析存在题目对象上，跟着项目一起进 localStorage 和备份
+
+const QA_SYSTEM_PROMPT = `你是一位国土空间规划课程的助教，正在给学生逐题精讲。
+题库里的题目、选项和答案都是 AI 从讲义和作业里抽取的，可能有错漏：答案和选项对不上、多选却只给了一个答案、题干漏了前提、两个选项其实都成立，这些都可能出现。
+所以你必须先核对、再讲解，绝不能顺着一个错误答案硬讲。讲解的目标是让学生自己能判断这道题值不值得信。`;
+
+let qaBusy = false;
+let qaChatBusy = false;
+
+const QA_CHAT_SYSTEM_PROMPT = `你是国土空间规划课程的助教，学生正在就刚看到的一道题追问。
+上面已经给过这份题目的解析；回答要接着解析往下说，不要重复解析全文，200 字以内，能举例就举例。
+题库和解析都是 AI 生成的，可能有错漏。如果你发现题目答案或解析本身有问题，直接指出来并说明依据，不要为了圆场去编。
+学生问的和这道题无关时，用一句话提醒回到题目，别跑题。`;
+
+// 内容指纹：题干、选项、答案任何一处变了，旧解析就算过期
+function qaFingerprint(q) {
+  const src = [
+    q.text || '',
+    (q.options || []).join('|'),
+    q.answer || '',
+    q.type || '',
+    (q.subs || []).map(s => (s.text || '') + '=' + (s.answer || '')).join('|')
+  ].join('§');
+  let h = 0;
+  for (let i = 0; i < src.length; i++) {
+    h = (h * 31 + src.charCodeAt(i)) | 0;
+  }
+  return String(h >>> 0);
+}
+
+// 取缓存：没有就 null；指纹对不上标 stale（照样显示，但提示是旧版）
+function qaCacheOf(q) {
+  const c = q && q.qa;
+  if (!c || !c.txt) return null;
+  return { txt: c.txt, at: c.at || 0, model: c.model || '', stale: c.hash !== qaFingerprint(q) };
+}
+
+function qaTimeLabel(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+// 把题目拼成给模型的上下文
+function qaQuestionDigest(q) {
+  const lines = [];
+  lines.push('【题型】' + questionTypeLabel(q.type, q));
+  lines.push('【题干】' + (q.text || '（无题干）'));
+  const opts = (q.options || []).map(normOptionText);
+  if (opts.length) {
+    lines.push('【选项】');
+    opts.forEach((o, i) => lines.push('  ' + 'ABCDEF'[i] + '. ' + o));
+  }
+  if (q.subs && q.subs.length) {
+    lines.push('【小题】');
+    q.subs.forEach((s, i) => {
+      lines.push('  ' + (s.subNo || ('(' + (i + 1) + ')')) + ' ' + (s.text || '') + '　标注答案：' + (s.answer || '未标注'));
+    });
+  }
+  lines.push('【标注答案】' + (q.answer || '未标注'));
+  if (q.explanation) lines.push('【题库原解析（可能不全，只作参考）】' + q.explanation);
+  lines.push('');
+  lines.push('请按下面五段回答，纯文本，不要用 # 和 * 这类 Markdown 符号，不要重复题干原话，总长 400 字以内：');
+  lines.push('1. 核对：题干、选项、答案是否自洽。发现问题就用「⚠ 疑点：」开头写清楚，并说明判断依据；没问题就写「核对无异常：」加一句理由。');
+  lines.push('2. 考点：这道题在考哪一条概念，一两句话说清。');
+  lines.push('3. 逐项：正确项为什么对，其余每一项错在哪（多选题要逐个选项说明属于还是不属于）。');
+  lines.push('4. 易混：最容易和哪个概念记混，区别在哪。');
+  lines.push('5. 记牢：一句话，不超过 30 字。');
+  return lines.join('\n');
+}
+
+// 题面底部那条栏 + 解析面板（有缓存就直接展开，不再花钱）
+function qaBarHtml(q) {
+  const c = qaCacheOf(q);
+  if (!c) {
+    return `<div class="qa-bar" id="qaBar">
+      <button class="btn btn-ghost qa-btn" onclick="qaClick()">🔍 深度解析</button>
+      <span class="qa-tip">点一次才调一次 AI；生成后存在本地，不会再重复调用</span>
+    </div>
+    <div class="qa-panel" id="qaPanel" hidden></div>`;
+  }
+  const tip = c.stale
+    ? '<span class="qa-tip qa-warn">⚠ 题目改过，这份解析是旧版本</span>'
+    : '<span class="qa-tip">已生成 · ' + qaTimeLabel(c.at) + '</span>';
+  const asks = (q.qaChat || []).filter(m => m.r === 'u').length;
+  return `<div class="qa-bar" id="qaBar">
+      <button class="btn btn-ghost qa-btn" onclick="qaToggle()">收起解析</button>
+      ${tip}
+    </div>
+    <div class="qa-panel" id="qaPanel">
+      <div class="qa-panel-head">
+        <span class="qa-panel-meta">深度解析${c.model ? ' · ' + escapeHtml(c.model) : ''}</span>
+        <span class="qa-panel-tools">
+          <button class="qa-link" onclick="qaChatToggle()">💬 追问${asks ? ' (' + asks + ')' : ''}</button>
+          <button class="qa-link" onclick="qaCopy()">📋 复制</button>
+          <button class="qa-link" onclick="qaClick(true)">↻ 重新生成</button>
+        </span>
+      </div>
+      <div class="qa-panel-body">${escapeHtml(c.txt)}</div>
+      <div class="qa-chat" id="qaChat" hidden>
+        <div class="qa-chat-list" id="qaChatList"></div>
+        <div class="qa-chat-input">
+          <textarea id="qaChatText" rows="2" placeholder="就这道题继续问，比如：B 和 C 到底差在哪？"></textarea>
+          <button class="btn btn-primary" onclick="qaAsk()">发送</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// 答完才挂解析条：题目主体渲染时还没有"已作答"这回事，所以放在判分之后
+// 练习和刷题各有各的容器，同一时刻只留一份，避免 id 撞车后按钮点到别人家
+let qaCurQ = null;
+
+function qaMount(q, hostId) {
+  const host = document.getElementById(hostId || 'drillBody');
+  if (!host) return;
+  qaCurQ = q;
+  // 只摘掉别处的解析条，别动人家的题面
+  document.querySelectorAll('[data-qa-host]').forEach(h => {
+    if (h.id === host.id) return;
+    h.querySelectorAll('#qaBar, #qaPanel').forEach(el => el.remove());
+  });
+  if (host.querySelector('#qaBar')) return;
+  host.insertAdjacentHTML('beforeend', qaBarHtml(q));
+}
+
+function qaClearHosts() {
+  qaCurQ = null;
+  document.querySelectorAll('[data-qa-host]').forEach(h => {
+    h.querySelectorAll('#qaBar, #qaPanel').forEach(el => el.remove());
+  });
+}
+
+// 当前挂着解析条的那道题（练习和刷题共用，挂载时记住）
+function qaCurrentQuestion() {
+  return qaCurQ;
+}
+
+function qaRefreshBar(q) {
+  const bar = document.getElementById('qaBar');
+  if (!bar) return;
+  // 旧面板要先拆掉，否则新的插进来会留一份"正在解析…"的残影
+  const old = document.getElementById('qaPanel');
+  if (old) old.remove();
+  bar.outerHTML = qaBarHtml(q);
+}
+
+function qaToggle() {
+  const p = document.getElementById('qaPanel');
+  if (!p) return;
+  p.hidden = !p.hidden;
+  const b = document.querySelector('#qaBar .qa-btn');
+  if (b) b.textContent = p.hidden ? '📄 展开解析' : '收起解析';
+}
+
+// 入口：有缓存就折叠/展开，没缓存先弹确认框，避免误点花钱
+function qaClick(force) {
+  const q = qaCurrentQuestion();
+  if (!q) return;
+  const c = qaCacheOf(q);
+  if (c && !force) { qaToggle(); return; }
+  qaConfirmOpen(!!c);
+}
+
+function qaConfirmOpen(isRegen) {
+  if (document.getElementById('qaConfirmOverlay')) return;
+  const o = document.createElement('div');
+  o.className = 'qv-overlay';
+  o.id = 'qaConfirmOverlay';
+  o.innerHTML = `<div class="overlay-card qa-confirm">
+    <div style="font-size:1.9rem;line-height:1;">🔍</div>
+    <h3>${isRegen ? '重新生成这道题的解析？' : '这道题要调用一次 AI 解析'}</h3>
+    <p>解析会直接讲答案和每个错项，没作答前点开会剧透。<br>
+    生成后存在本地，以后再看不会重复调用；只有点「重新生成」才会再花一次。</p>
+    <div class="btn-row" style="justify-content:center;margin-top:0;">
+      <button class="btn btn-ghost" onclick="qaConfirmClose()">先不用</button>
+      <button class="btn btn-primary" onclick="qaRun()">开始解析</button>
+    </div>
+  </div>`;
+  document.body.appendChild(o);
+  o.onclick = function (e) { if (e.target === o) o.remove(); };
+}
+
+function qaConfirmClose() {
+  const o = document.getElementById('qaConfirmOverlay');
+  if (o) o.remove();
+}
+
+async function qaRun() {
+  const q = qaCurrentQuestion();
+  if (!q || qaBusy) return;
+  qaConfirmClose();
+  if (!(settings.apiKey || '').trim()) {
+    toast('请先在「设置」页填写 API Key', 'error');
+    switchTab('settings');
+    return;
+  }
+  const panel = document.getElementById('qaPanel');
+  if (!panel) return;
+  panel.hidden = false;
+  panel.innerHTML = '<div class="qa-panel-head"><span class="qa-panel-meta">正在解析…</span></div><div class="qa-panel-body" id="qaStreamBody"></div>';
+  const box = document.getElementById('qaStreamBody');
+  if (panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest' });
+
+  qaBusy = true;
+  let buf = '';
+  try {
+    const result = await streamChatCompletion({
+      model: settings.model || 'deepseek-chat',
+      messages: [
+        { role: 'system', content: QA_SYSTEM_PROMPT },
+        { role: 'user', content: qaQuestionDigest(q) }
+      ],
+      temperature: 0.3,
+      stream: true
+    }, function (full) {
+      // 注意：接口回调给的是「目前累计的全文」，不是增量
+      buf = full;
+      if (box) { box.textContent = buf; }
+    });
+    if (result && result.content) buf = result.content;
+    if (!buf.trim()) throw new Error('接口没有返回内容，换个模型再试');
+    q.qa = { txt: buf.trim(), at: Date.now(), model: settings.model || '', hash: qaFingerprint(q) };
+    saveData(data);
+    qaRefreshBar(q);
+    toast('解析已存到本地，下次直接看');
+  } catch (e) {
+    if (box) {
+      box.textContent = (buf ? buf + '\n\n' : '') + '⚠ ' + (e && e.message ? e.message : e);
+    }
+    const meta = panel.querySelector('.qa-panel-meta');
+    if (meta) meta.textContent = '解析失败';
+  } finally {
+    qaBusy = false;
+  }
+}
+
+// 题库/列表里也能看已生成的解析（不触发调用）
+function qaHasCache(q) {
+  return !!qaCacheOf(q);
+}
+
+// ── 追问：解析归解析，对话另存 ──
+// 解析是"可复用的文本"，对话是"一次性的思考过程"，混在一起复制出去会很难看，
+// 所以 q.qa.txt 单独一份，追问记在 q.qaChat，默认折叠、不跟着复制走。
+
+function qaChatSlice(list, max) {
+  return (list || []).slice(-(max || 40));
+}
+
+// 追问用的上下文：题目 + 这份解析（不含历史对话，历史在后面单独拼）
+function qaContextBlock(q) {
+  const lines = ['【题目】', qaQuestionDigest(q).split('\n\n')[0], '', '【已经生成的解析】', (q.qa && q.qa.txt) || ''];
+  return lines.join('\n');
+}
+
+function qaChatToggle() {
+  const box = document.getElementById('qaChat');
+  if (!box) return;
+  const q = qaCurrentQuestion();
+  if (box.hidden) {
+    box.hidden = false;
+    qaChatRender(q);
+    const ta = document.getElementById('qaChatText');
+    if (ta) ta.focus();
+  } else {
+    box.hidden = true;
+  }
+}
+
+function qaChatRender(q) {
+  const list = document.getElementById('qaChatList');
+  if (!list || !q) return;
+  const msgs = q.qaChat || [];
+  let html = '';
+  if (q.qaChatAt && q.qa && q.qa.at !== q.qaChatAt) {
+    html += '<div class="qa-chat-note">⚠ 这些追问是在上一版解析上问的，解析已经重新生成过</div>';
+  }
+  if (!msgs.length) {
+    html += '<div class="qa-chat-empty">还没有追问。解析看不明白的地方，直接在这里问。</div>';
+  }
+  msgs.forEach(m => {
+    html += `<div class="qa-msg ${m.r === 'u' ? 'me' : 'ai'}">${escapeHtml(m.t)}</div>`;
+  });
+  list.innerHTML = html;
+  list.scrollTop = list.scrollHeight;
+}
+
+async function qaAsk() {
+  const q = qaCurrentQuestion();
+  if (!q || !q.qa || qaChatBusy) return;
+  const ta = document.getElementById('qaChatText');
+  if (!ta) return;
+  const text = (ta.value || '').trim();
+  if (!text) { ta.focus(); return; }
+  if (!(settings.apiKey || '').trim()) {
+    toast('请先在「设置」页填写 API Key', 'error');
+    switchTab('settings');
+    return;
+  }
+  ta.value = '';
+  if (!Array.isArray(q.qaChat)) q.qaChat = [];
+  if (!q.qaChatAt) q.qaChatAt = q.qa.at || 0;
+  q.qaChat.push({ r: 'u', t: text });
+  qaChatRender(q);
+
+  const list = document.getElementById('qaChatList');
+  const bubble = document.createElement('div');
+  bubble.className = 'qa-msg ai';
+  bubble.textContent = '正在想…';
+  list.appendChild(bubble);
+  list.scrollTop = list.scrollHeight;
+
+  qaChatBusy = true;
+  let buf = '';
+  try {
+    const msgs = [
+      { role: 'system', content: QA_CHAT_SYSTEM_PROMPT },
+      { role: 'user', content: qaContextBlock(q) }
+    ];
+    qaChatSlice(q.qaChat).forEach(m => {
+      msgs.push({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t });
+    });
+    const res = await streamChatCompletion({
+      model: settings.model || 'deepseek-chat',
+      messages: msgs,
+      temperature: 0.5,
+      stream: true
+    }, function (full) {
+      buf = full;      // 回调给的是累计全文
+      bubble.textContent = buf;
+      list.scrollTop = list.scrollHeight;
+    });
+    if (res && res.content) buf = res.content;
+    if (!buf.trim()) throw new Error('接口没有返回内容，换个模型再试');
+    q.qaChat.push({ r: 'a', t: buf.trim() });
+    q.qaChat = qaChatSlice(q.qaChat);
+    saveData(data);
+    qaChatRender(q);
+    // 追问条数变了，标题上的角标跟着更新（面板是 bar 的兄弟节点，不是子节点）
+    const btn = document.querySelector('#qaPanel .qa-panel-tools .qa-link');
+    if (btn) {
+      const n = q.qaChat.filter(m => m.r === 'u').length;
+      btn.textContent = '💬 追问' + (n ? ' (' + n + ')' : '');
+    }
+  } catch (e) {
+    bubble.textContent = '⚠ ' + (e && e.message ? e.message : e);
+    bubble.classList.add('qa-err');
+    // 这句提问留着，失败的回复不入库，重问一次就行
+  } finally {
+    qaChatBusy = false;
+  }
+}
+
+function qaCopy() {
+  const q = qaCurrentQuestion();
+  if (!q || !q.qa) return;
+  const txt = q.qa.txt || '';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(
+      () => toast('解析已复制'),
+      () => toast('复制失败，手动选中文字吧', 'error')
+    );
+  } else {
+    toast('这个浏览器不支持一键复制，手动选中吧', 'error');
+  }
+}
 </script>
 <div class="page-footer">⚠️ AI 生成的题目可能存在疏漏。如发现错题，可点答题后的「反馈」跳过该题，或在题库页重置该知识点重做。</div>
 </body>

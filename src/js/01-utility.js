@@ -5,6 +5,19 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 
+// 自动备份的文件名：一眼看出是哪个项目、什么时候存的（比 iso 时间戳好认）
+function backupFileName(projectName, when) {
+  const d = when || new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const safe = String(projectName || '未命名项目')
+    .replace(/[\\/:*?"<>|\s]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32) || '未命名项目';
+  return 'AI智记题库备份_' + safe + '_' +
+    d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' +
+    pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+}
+
 // ──────────────────────────────────────
 // 1.5 图片库：与主数据分开存，避免每次答题都序列化几 MB 的 base64
 // ──────────────────────────────────────

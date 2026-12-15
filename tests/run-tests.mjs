@@ -64,6 +64,13 @@ const src = [
   fn('13-drill.js', 'drillAllQuestions'),
   fn('13-drill.js', 'drillAnswerable'),
   fn('13-drill.js', 'drillGroupStats'),
+  fn('13-drill.js', 'drillTierRank'),
+  fn('13-drill.js', 'drillSortByTier'),
+  fn('13-drill.js', 'drillSessionSnapshot'),
+  fn('13-drill.js', 'drillSnapProgress'),
+  fn('13-drill.js', 'drillRetryGap'),
+  fn('13-drill.js', 'drillRetryPos'),
+  fn('13-drill.js', 'drillSessionRestore'),
   fn('10-import-export.js', 'drillStats'),
   read('04-engine.js').match(/const RESPAWN_DAYS = [^\n]+;/)[0],
   fn('06-manual.js', 'parseManualText'),
@@ -105,6 +112,7 @@ const src = [
   fn('01-utility.js', 'splitSubParts'),
   fn('01-utility.js', 'splitSubAnswers'),
   fn('01-utility.js', 'tierLabel'),
+  fn('01-utility.js', 'backupFileName'),
   fn('16-exam.js', 'jsonTypeKind'),
   fn('16-exam.js', 'parseBlanksFromAnswer'),
   fn('16-exam.js', 'normalizeQuestionItem'),
@@ -114,6 +122,9 @@ const src = [
   read('16-exam.js').match(/const EXAM_SELF_LEVELS = [\s\S]*?\];/)[0],
   fn('16-exam.js', 'examSelfRatio'),
   fn('16-exam.js', 'examSelfTierByRatio'),
+  fn('17-qa.js', 'qaFingerprint'),
+  fn('17-qa.js', 'qaCacheOf'),
+  fn('17-qa.js', 'qaChatSlice'),
 ].join('\n');
 
 const ctx = vm.createContext({ console, Date, Math, String, Array, Set, Object, Map, JSON, settings: {} });
@@ -125,7 +136,8 @@ const {
   normalizeForMatch, splitForExtract, countQuestionNumbers,
   findSourceSnippet, verifyExtracted, parseExtractResult,
   answerableQs, isPendingKP, getLevelOrder, buildExtractedKP,
-  drillAllQuestions, drillAnswerable, drillGroupStats, drillStats, parseManualText,
+  drillAllQuestions, drillAnswerable, drillGroupStats, drillTierRank, drillSortByTier,
+  drillSessionSnapshot, drillSnapProgress, drillRetryGap, drillRetryPos, drillSessionRestore, drillStats, parseManualText,
   normalizeBaseUrl, getBaseUrl, chatCompletionsUrl, stripCodeFences, parseSSE, describeApiError,
   stripLineDecor, scanQuestionHeads, splitOversizedBlock, computeMissingNumbers, safeParseJSON, dedupeExtractItems,
   isMultiQuestion, multiAnswerTexts, gradeMulti, answerLettersOf, normalizeSourceText,
@@ -133,9 +145,10 @@ const {
   extendSharedStart, sharedGroupSnippet, findSharedStem, mergeSharedItems, buildSharedGroupItem,
   isSharedGroup, sharedSubAnswerIdx, gradeSharedGroup, sharedAnswerString, parseSharedAnswerString, tierLabel,
   splitSubParts, splitSubAnswers,
+  backupFileName,
   isClozeGroup, clozeSubAnswerIdx, gradeClozeGroup, clozeAnswerString,
   jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, examFullScore, examScoreQuestion,
-  examSelfRatio, examSelfTierByRatio
+  examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice
 } = ctx;
 
 let passed = 0;
@@ -449,6 +462,84 @@ test('练习组统计：题数 / 错题 / 轮数', () => {
   assert.equal(s.wrong, 1);
   assert.equal(s.tried, 1);
   assert.equal(s.rounds, 2);
+});
+
+test('熟练度分层：没做过的不算会，排在全对前面', () => {
+  assert.equal(drillTierRank({ tries: 2, lastWrong: true }), 0);
+  assert.equal(drillTierRank({ tries: 2, lastPartial: true }), 1);
+  assert.equal(drillTierRank({ tries: 0 }), 2);
+  assert.equal(drillTierRank({ tries: 1 }), 3);
+  const list = [
+    { q: { id: 'ok', tries: 3 } },
+    { q: { id: 'new', tries: 0 } },
+    { q: { id: 'bad', tries: 2, lastWrong: true } }
+  ];
+  assert.equal(drillSortByTier(list).map(x => x.q.id).join(','), 'bad,new,ok');
+});
+
+test('练习进度存档：刚答完就退出，下次从下一题接着', () => {
+  const kp = buildExtractedKP([
+    { type: 'choice', text: '题1', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' },
+    { type: 'choice', text: '题2', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' },
+    { type: 'choice', text: '题3', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' }
+  ], '', 5);
+  const list = drillAllQuestions(kp).map((x, i) => ({ type: x.type, q: x.q, orig: i }));
+  const snap = drillSessionSnapshot({
+    kpId: kp.id, mode: 'seq', list, idx: 1, answered: true, covered: [0],
+    wrongIds: [list[0].q.id], partialIds: [], baseCount: 3, retries: 0
+  });
+  assert.equal(snap.ids.length, 3);
+  assert.equal(snap.answered, true);
+  const prog1 = drillSnapProgress(snap); assert.equal(prog1.done, 1); assert.equal(prog1.total, 3);
+  const back = drillSessionRestore(snap, kp);
+  assert.equal(back.idx, 2);
+  assert.equal(back.list[2].q.text, '题3');
+  assert.equal(back.list[2].orig, 2);
+  assert.equal(back.answered, false);
+  assert.equal(back.resumed, true);
+  assert.equal(back.resumeAt, 2);
+  assert.deepEqual(back.covered, [0]);
+  assert.equal(back.wrongIds.length, 1);
+});
+
+test('本轮进度：答错插回来的重做不占用题数名额', () => {
+  const kp = buildExtractedKP([
+    { type: 'choice', text: '题1', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' },
+    { type: 'choice', text: '题2', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' },
+    { type: 'choice', text: '题3', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' }
+  ], '', 8);
+  const list = drillAllQuestions(kp).map((x, i) => ({ type: x.type, q: x.q, orig: i }));
+  const retry = { type: 'choice', q: list[0].q, retry: true, orig: 0 };
+  list.splice(2, 0, retry);
+  const snap = drillSessionSnapshot({
+    kpId: kp.id, mode: 'seq', list, idx: 2, answered: false, covered: [0, 1],
+    wrongIds: [list[0].q.id], partialIds: [], baseCount: 3, retries: 1
+  });
+  assert.equal(snap.ids.length, 4);
+  assert.equal(snap.ids[2].retry, true);
+  assert.equal(snap.ids[2].orig, 0);
+  const prog2 = drillSnapProgress(snap); assert.equal(prog2.done, 2); assert.equal(prog2.total, 3);
+});
+
+test('错题重做插在几道之后，不攒到队尾', () => {
+  for (let i = 0; i < 60; i++) {
+    const pos = drillRetryPos(0, 47);
+    assert.ok(pos >= 3 && pos <= 9, '第 1 题答错，重做应落在第 4～10 位，实际第 ' + (pos + 1) + ' 位');
+  }
+  assert.equal(drillRetryPos(3, 5), 5);
+  assert.equal(drillRetryPos(0, 2), 2);
+});
+
+test('题目换过（题目 id 对不上）时旧进度作废', () => {
+  const oldKp = buildExtractedKP([
+    { type: 'choice', text: '旧题', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' }
+  ], '', 6);
+  const newKp = buildExtractedKP([
+    { type: 'choice', text: '新题', options: ['甲', '乙'], answer: '甲', needsAnswer: false, explanation: '' }
+  ], '', 7);
+  const list = drillAllQuestions(oldKp).map(x => ({ type: x.type, q: x.q }));
+  const snap = drillSessionSnapshot({ kpId: oldKp.id, mode: 'seq', list, idx: 0, answered: true, wrongIds: [], partialIds: [], baseCount: 1, retries: 0 });
+  assert.equal(drillSessionRestore(snap, newKp), null);
 });
 
 test('进度卡带上练习记录', () => {
@@ -1545,6 +1636,49 @@ test('主观题自评按踩点给分：档位比例与熟练度档位', () => {
   assert.equal(examSelfTierByRatio(0.4), 'partial');
   assert.equal(examSelfTierByRatio(0.05), 'partial');
   assert.equal(examSelfTierByRatio(0), 'wrong');
+});
+
+test('备份文件名：项目名 + 本地时间，比 iso 时间戳好认', () => {
+  const d = new Date(2026, 11, 10, 21, 8);
+  assert.equal(backupFileName('国土空间规划', d), 'AI智记题库备份_国土空间规划_20261210-2108.json');
+});
+
+test('备份文件名：路径非法字符替换、空项目名兜底', () => {
+  const d = new Date(2026, 0, 2, 3, 4);
+  assert.equal(backupFileName('a/b:c d', d), 'AI智记题库备份_a_b_c_d_20260102-0304.json');
+  assert.equal(backupFileName('', d), 'AI智记题库备份_未命名项目_20260102-0304.json');
+});
+
+console.log('\n[18] 深度解析缓存');
+test('内容指纹：题目、选项、答案任何一处变了就不一样', () => {
+  const base = { text: '以下哪些属于甲类？', options: ['甲', '乙', '丙'], answer: 'AB', type: 'choice' };
+  assert.equal(qaFingerprint(base), qaFingerprint(Object.assign({}, base)));
+  assert.notEqual(qaFingerprint(base), qaFingerprint(Object.assign({}, base, { answer: 'AC' })));
+  assert.notEqual(qaFingerprint(base), qaFingerprint(Object.assign({}, base, { options: ['甲', '乙', '丁'] })));
+  assert.notEqual(qaFingerprint(base), qaFingerprint(Object.assign({}, base, { text: '以下哪些属于乙类？' })));
+});
+
+test('解析缓存：没生成过返回空，指纹对不上标成旧版本', () => {
+  const q = { text: '题干', options: ['甲', '乙'], answer: 'A', type: 'choice' };
+  assert.equal(qaCacheOf(q), null);
+  q.qa = { txt: '解析正文', at: 1, model: 'deepseek-chat', hash: qaFingerprint(q) };
+  const hit = qaCacheOf(q);
+  assert.equal(hit.txt, '解析正文');
+  assert.equal(hit.stale, false);
+  q.answer = 'B';
+  assert.equal(qaCacheOf(q).stale, true);   // 答案改了，旧解析不能再当准
+  assert.equal(qaCacheOf(q).txt, '解析正文'); // 但旧文字不立刻丢
+});
+
+test('追问记录：只留最近 40 条，老的自动丢，不撑爆本地存储', () => {
+  const long = [];
+  for (let i = 0; i < 60; i++) long.push({ r: i % 2 ? 'a' : 'u', t: '第' + i + '条' });
+  const cut = qaChatSlice(long);
+  assert.equal(cut.length, 40);
+  assert.equal(cut[0].t, '第20条');
+  assert.equal(cut[39].t, '第59条');
+  assert.equal(qaChatSlice([]).length, 0);
+  assert.equal(qaChatSlice(null).length, 0);
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);

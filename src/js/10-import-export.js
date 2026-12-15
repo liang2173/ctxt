@@ -521,7 +521,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'quiz-all-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.href = url; a.download = backupFileName('全部项目', new Date());
   a.click();
   URL.revokeObjectURL(url);
   toast('全部项目已导出，请妥善保存此文件', 'success');
@@ -534,8 +534,7 @@ function exportCurrentProject() {
   const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = p.name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 30);
-  a.href = url; a.download = 'quiz-' + safeName + '-' + new Date().toISOString().slice(0,10) + '.json';
+  a.href = url; a.download = backupFileName(p.name, new Date());
   a.click();
   URL.revokeObjectURL(url);
   toast('"' + p.name + '" 已导出（不含其他项目进度）', 'success');
@@ -753,8 +752,8 @@ function autoBackup() {
     const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const ts = new Date().toISOString().slice(0,16).replace(/:/g,'-');
-    a.href = url; a.download = 'quiz-autobackup-' + ts + '.json';
+    const cur = data.projects.find(p => p.id === data.activeProjectId) || data.projects[0];
+    a.href = url; a.download = backupFileName(cur && cur.name, new Date());
     a.click();
     URL.revokeObjectURL(url);
   } catch(e) { /* silent fail */ }

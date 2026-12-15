@@ -131,6 +131,7 @@ function renderStudy() {
   document.getElementById('qBadge').className = 'question-type-badge';
   document.getElementById('qLevel').textContent = '';
   document.getElementById('qTags').innerHTML = '';
+  if (typeof qaClearHosts === 'function') qaClearHosts();
   const sharedBox = document.getElementById('qSharedNote');
   if (sharedBox) { sharedBox.innerHTML = ''; sharedBox.style.display = 'none'; }
 
@@ -857,6 +858,8 @@ function showFeedback(isCorrect, explanation, answer, tier) {
       </div>
     </div>`;
   }
+  // 答完才给「深度解析」，和练习页同一套
+  if (typeof qaMount === 'function' && data.currentQuestion) qaMount(data.currentQuestion, 'studyQa');
 }
 
 function togglePreCheckOriginal() {

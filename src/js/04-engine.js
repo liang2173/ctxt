@@ -357,8 +357,8 @@ const PROF_CSS = `
 .badge-shared { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 .badge-cloze { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 .option-btn.multi-opt { position: relative; }
-.option-btn.multi-opt.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.option-btn.multi-opt.selected .opt-letter { background: var(--primary); color: #fff; }
+.option-btn.multi-opt.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.option-btn.multi-opt.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 .option-btn.missed { border-color: var(--warning, #f59e0b); box-shadow: 0 0 0 2px rgba(245,158,11,.25); }
 .multi-hint { font-size: .78rem; color: var(--text-muted); margin: 2px 0 8px; }
 .shared-note { display:inline-block; font-size:.72rem; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; border-radius:10px; padding:1px 8px; margin-bottom:6px; }
@@ -370,8 +370,8 @@ const PROF_CSS = `
 .shared-sub-text { font-size: .9rem; line-height: 1.6; margin-bottom: 6px; }
 .shared-sub-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .shared-sub-btns .option-btn { padding: 5px 12px; min-width: 44px; font-size: .85rem; }
-.shared-sub-btns .option-btn.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.shared-sub-btns .option-btn.selected .opt-letter { background: var(--primary); color: #fff; }
+.shared-sub-btns .option-btn.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.shared-sub-btns .option-btn.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 /* 题组式完型填空：每空一组选项，按钮上带选项原文，自适应列数且等宽 */
 .cloze-sub .shared-sub-text { font-weight: 600; }
 .cloze-opts { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 6px; }

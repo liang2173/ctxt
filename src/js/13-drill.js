@@ -33,7 +33,8 @@ function drillGroupStats(kp) {
   const wrong = all.filter(x => !x.q.needsAnswer && x.q.lastWrong).length;
   const partial = all.filter(x => !x.q.needsAnswer && !x.q.lastWrong && x.q.lastPartial).length;
   const tried = all.filter(x => (x.q.tries || 0) > 0).length;
-  return { total: all.length, pending, wrong, partial, tried, rounds: kp.drillRounds || 0 };
+  const untried = all.filter(x => !x.q.needsAnswer && !((x.q.tries || 0) > 0)).length;
+  return { total: all.length, pending, wrong, partial, tried, untried, rounds: kp.drillRounds || 0 };
 }
 
 // ── 列表 ──
@@ -49,14 +50,24 @@ function renderDrillList() {
     const s = drillGroupStats(kp);
     const hist = (kp.examHistory || []);
     const lastExam = hist.length ? hist[hist.length - 1] : null;
+    const snap = drillSavedSession(kp.id, 'seq');
+    const prog = drillSnapProgress(snap);
+    const resumeDone = prog.done;
+    const resumeQty = prog.total;
+    const answerableTotal = Math.max(0, s.total - s.pending);
     const badges = [
       `${s.total} 题`,
+      `已做 ${s.tried}/${answerableTotal}`,
       s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过',
       s.wrong ? `<span style="color:var(--danger);">错题 ${s.wrong}</span>` : '',
       s.partial ? `<span style="color:var(--warning);">部分对 ${s.partial}</span>` : '',
       s.pending ? `<span class="ex-badge pending">待补答案 ${s.pending}</span>` : '',
       lastExam ? `上次模考 ${fmtScore(lastExam.score)}/${fmtScore(lastExam.full)} 分` : ''
     ].filter(Boolean).join(' · ');
+    const startTitle = resumeDone > 0
+      ? `接着上次的进度（本轮已过 ${resumeDone}/${resumeQty} 题）往下练；想从第 1 题重来，进练习后点「↺ 从头」`
+      : '按熟练度顺序刷这一组：上次错的先出现，没做过的其次，全对的放最后';
+    const startLabel = resumeDone > 0 ? `▶ 接着练（${resumeDone}/${resumeQty}）` : '▶ 练这组';
     return `
       <div class="drill-item">
         <div class="drill-info">
@@ -64,26 +75,138 @@ function renderDrillList() {
           <div class="drill-meta">${badges}</div>
         </div>
         <div class="drill-btns">
-          <button class="btn btn-sm btn-primary" onclick="startDrill('${kp.id}','seq')">▶ 练这组</button>
+          <button class="btn btn-sm btn-primary" onclick="startDrill('${kp.id}','seq')" title="${startTitle}">${startLabel}</button>
           <button class="btn btn-sm" onclick="startExam('${kp.id}')" title="整份原题重做：计时、交卷、算总分">📝 模拟考试</button>
-          ${s.wrong ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','wrong')">🔁 只练错题</button>` : ''}
-          ${(s.wrong + s.partial) ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','weak')">🎯 只练没全对的</button>` : ''}
-          <button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','random')">🔀 随机</button>
-          <button class="btn btn-sm btn-ghost" onclick="viewKPQuestions('${kp.id}')">查看题目</button>
+          ${s.wrong ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','wrong')" title="只刷这一组里做错过的题">🔁 只练错题</button>` : ''}
+          ${(s.wrong + s.partial) ? `<button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','weak')" title="只刷做错或没全对的题，全对的跳过">🎯 只练没全对的</button>` : ''}
+          <button class="btn btn-sm btn-ghost" onclick="startDrill('${kp.id}','random')" title="打乱题目顺序再刷，防止靠位置记住答案">🔀 乱序</button>
+          <button class="btn btn-sm btn-ghost" onclick="viewKPQuestions('${kp.id}')" title="查看这一组所有题目和参考答案">查看题目</button>
         </div>
       </div>`;
   }).join('');
 }
 
 // ── 开始一轮 ──
-// 顺序：上一轮全错的排最前，其次是部分对的，最后是全对的（组内保持原题顺序）
-// —— 这就是"熟练度"：全错出现得最多，部分对次之，全对最少
-function drillSortByTier(list) {
-  const rank = x => (x.q.lastWrong ? 0 : x.q.lastPartial ? 1 : 2);
-  return list.map((x, i) => ({ x, i })).sort((a, b) => (rank(a.x) - rank(b.x)) || (a.i - b.i)).map(o => o.x);
+// 熟练度分层：0 上次做错 → 1 上次没全对 → 2 还没做过 → 3 上次全对
+// 「没做过」不算「会了」：排在会的前面，否则只刷了一半也会被当成全掌握
+function drillTierRank(q) {
+  if (!q) return 2;
+  if (q.lastWrong) return 0;
+  if (q.lastPartial) return 1;
+  if (!((q.tries || 0) > 0)) return 2;
+  return 3;
 }
 
-function startDrill(kpId, mode) {
+function drillSortByTier(list) {
+  return list.map((x, i) => ({ x, i }))
+    .sort((a, b) => (drillTierRank(a.x.q) - drillTierRank(b.x.q)) || (a.i - b.i))
+    .map(o => o.x);
+}
+
+// ── 练习进度存档：退出 / 关掉页面后，下次点「接着练」从上次那一题往下走 ──
+function drillSessionMap() {
+  const p = proj();
+  if (!p.drillSessions || typeof p.drillSessions !== 'object' || Array.isArray(p.drillSessions)) p.drillSessions = {};
+  return p.drillSessions;
+}
+
+function drillSessionKey(kpId, mode) {
+  return String(kpId) + '|' + (mode || 'seq');
+}
+
+function drillSavedSession(kpId, mode) {
+  return drillSessionMap()[drillSessionKey(kpId, mode)] || null;
+}
+
+// 把当前这一轮压成纯数据（题目按 id 记，别存整道题）
+function drillSessionSnapshot(st) {
+  if (!st || !Array.isArray(st.list) || !st.list.length) return null;
+  return {
+    kpId: st.kpId,
+    mode: st.mode || 'seq',
+    ids: st.list.map(x => ({ id: x.q && x.q.id, type: x.type, retry: !!x.retry, orig: x.orig })),
+    idx: st.idx || 0,
+    answered: !!st.answered,
+    covered: (st.covered || []).slice(),
+    wrongIds: (st.wrongIds || []).slice(),
+    partialIds: (st.partialIds || []).slice(),
+    baseCount: st.baseCount || st.list.length,
+    retries: st.retries || 0,
+    savedAt: Date.now()
+  };
+}
+
+// 存档里的本轮进度：done 是"过掉的不同的题"，total 是这一轮要过的题数（重做不算）
+function drillSnapProgress(snap) {
+  const ids = (snap && Array.isArray(snap.ids)) ? snap.ids : [];
+  const total = Number(snap && snap.baseCount) || ids.filter(x => !x.retry).length;
+  let done = 0;
+  if (snap && Array.isArray(snap.covered)) {
+    done = snap.covered.length;
+  } else if (ids.length) {
+    // 老存档没存 covered：按停下的位置往前数还没重做的题
+    const upto = Math.max(0, Math.min(Number(snap.idx) || 0, ids.length - 1)) + (snap.answered ? 1 : 0);
+    done = ids.slice(0, upto).filter(x => !x.retry).length;
+  }
+  return { done, total };
+}
+
+// 存档 → 可继续的练习状态；题目对不上（重新导入过、题被删）就返回 null
+function drillSessionRestore(snap, kp) {
+  if (!snap || !kp || !Array.isArray(snap.ids) || !snap.ids.length) return null;
+  const byId = new Map();
+  ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+    (kp.questions[t] || []).forEach(q => { if (q && q.id) byId.set(q.id, { type: t, q }); });
+  });
+  const list = [];
+  for (let i = 0; i < snap.ids.length; i++) {
+    const it = snap.ids[i] || {};
+    const hit = byId.get(it.id);
+    if (!hit) return null;
+    list.push({ type: hit.type, q: hit.q, retry: !!it.retry, orig: typeof it.orig === 'number' ? it.orig : i });
+  }
+  const last = list.length - 1;
+  const rawIdx = Math.max(0, Math.min(Number(snap.idx) || 0, last));
+  const startIdx = snap.answered ? Math.min(rawIdx + 1, last) : rawIdx;
+  return {
+    kpId: kp.id,
+    mode: snap.mode || 'seq',
+    list,
+    idx: startIdx,
+    covered: Array.isArray(snap.covered) ? snap.covered.slice() : [],
+    wrongIds: Array.isArray(snap.wrongIds) ? snap.wrongIds.slice() : [],
+    partialIds: Array.isArray(snap.partialIds) ? snap.partialIds.slice() : [],
+    answered: false,
+    baseCount: snap.baseCount || list.length,
+    retries: Number(snap.retries) || 0,
+    resumed: true,
+    resumeAt: (typeof list[rawIdx].orig === 'number' ? list[rawIdx].orig : rawIdx) + 1
+  };
+}
+
+function drillSaveProgress(persist) {
+  const st = drillState;
+  if (!st) return;
+  const snap = drillSessionSnapshot(st);
+  if (!snap) return;
+  drillSessionMap()[drillSessionKey(st.kpId, st.mode)] = snap;
+  if (persist !== false) saveData(data);
+}
+
+function drillDropProgress(kpId, mode) {
+  const m = drillSessionMap();
+  if (mode) { delete m[drillSessionKey(kpId, mode)]; return; }
+  const head = String(kpId) + '|';
+  Object.keys(m).forEach(k => { if (k.indexOf(head) === 0) delete m[k]; });
+}
+
+// 真做过题才算有进度（刚打开又退出，不留档）
+function drillHasProgress(st) {
+  if (!st || st.finished) return false;
+  return st.idx > 0 || !!st.answered || (st.wrongIds || []).length > 0 || (st.partialIds || []).length > 0;
+}
+
+function startDrill(kpId, mode, opts) {
   // 从模拟作业切回练习：先把卷面收掉
   if (examState) {
     if (examState.timer) clearInterval(examState.timer);
@@ -95,21 +218,51 @@ function startDrill(kpId, mode) {
   }
   const kp = proj().kps.find(k => k.id === kpId);
   if (!kp) return;
+  const m = mode || 'seq';
+  const fresh = !!(opts && opts.fresh);
+  if (fresh) drillDropProgress(kpId, m);
+
+  // 上次没练完：接着上次那一题（题目对不上就把旧档作废，按新题重来）
+  if (!fresh) {
+    const snap = drillSavedSession(kpId, m);
+    if (snap) {
+      const resumed = drillSessionRestore(snap, kp);
+      if (resumed) {
+        drillState = resumed;
+        showDrillCard();
+        renderDrillQuestion();
+        return;
+      }
+      drillDropProgress(kpId, m);
+    }
+  }
+
   let list = drillAnswerable(kp);
-  if (mode === 'wrong') list = list.filter(x => x.q.lastWrong);
-  if (mode === 'weak') list = list.filter(x => x.q.lastWrong || x.q.lastPartial);
+  if (m === 'wrong') list = list.filter(x => x.q.lastWrong);
+  if (m === 'weak') list = list.filter(x => x.q.lastWrong || x.q.lastPartial);
   if (list.length === 0) {
-    toast(mode === 'wrong' ? '这组没有错题' : mode === 'weak' ? '这组没有没全对的题' : '这组还没有能刷的题（可能都待补答案）', 'error');
+    toast(m === 'wrong' ? '这组没有错题' : m === 'weak' ? '这组没有没全对的题' : '这组还没有能刷的题（可能都待补答案）', 'error');
     return;
   }
-  if (mode === 'random') shuffle(list);
-  else if (!mode || mode === 'seq') list = drillSortByTier(list);
-  drillState = { kpId, list, idx: 0, mode: mode || 'seq', wrongIds: [], partialIds: [], answered: false, baseCount: list.length, retries: 0 };
+  if (m === 'random') shuffle(list);
+  else if (m === 'seq') list = drillSortByTier(list);
+  // 题号在开轮时定死：重做题沿用原题号，不会把"第几题"顶乱
+  list.forEach((x, i) => { x.orig = i; });
+  drillState = { kpId, list, idx: 0, mode: m, wrongIds: [], partialIds: [], answered: false, baseCount: list.length, retries: 0, covered: [] };
   showDrillCard();
   renderDrillQuestion();
 }
 
+// 清掉这次进度，从第 1 题重来
+function drillRestart() {
+  const st = drillState;
+  if (!st) return;
+  drillDropProgress(st.kpId, st.mode);
+  startDrill(st.kpId, st.mode, { fresh: true });
+}
+
 function exitDrill() {
+  if (drillHasProgress(drillState)) drillSaveProgress();
   drillState = null;
   document.getElementById('drillCard').style.display = 'none';
   document.getElementById('drillDone').style.display = 'none';
@@ -123,6 +276,12 @@ function showDrillCard() {
   document.getElementById('drillCard').style.display = '';
 }
 
+function showDrillDone() {
+  document.getElementById('drillListCard').style.display = 'none';
+  document.getElementById('drillCard').style.display = 'none';
+  document.getElementById('drillDone').style.display = '';
+}
+
 function drillKp() {
   return drillState ? proj().kps.find(k => k.id === drillState.kpId) : null;
 }
@@ -133,16 +292,27 @@ function renderDrillQuestion() {
   if (!st || !kp) { exitDrill(); return; }
   const cur = st.list[st.idx];
   const q = cur.q;
+  const total = st.baseCount || st.list.length;
+  const done = (st.covered || []).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const origNo = (typeof cur.orig === 'number' ? cur.orig : st.idx) + 1;
+  const posText = cur.retry ? `↻ 重做 · 原第 ${origNo} 题` : `第 ${origNo} 题`;
+  const modeText = st.mode === 'wrong' ? ' · 只练错题' : st.mode === 'random' ? ' · 乱序' : st.mode === 'weak' ? ' · 只练没全对的' : '';
 
   document.getElementById('drillHead').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:.82rem;color:var(--text-secondary);">
         <strong>${escapeHtml(kp.content || '练习组')}</strong>
-        · 第 ${st.idx + 1}/${st.list.length} 题
-        ${st.mode === 'wrong' ? ' · 只练错题' : st.mode === 'random' ? ' · 随机' : ''}
+        · <span class="${cur.retry ? 'drill-pos-retry' : ''}">${posText}</span>
+        · <span id="drillProgText">进度 ${done}/${total}</span>${modeText}
       </div>
-      <button class="btn btn-sm btn-ghost" onclick="exitDrill()">退出练习</button>
-    </div>`;
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn btn-sm btn-ghost" onclick="drillRestart()" title="清掉这次进度，从第 1 题重新开始">↺ 从头</button>
+        <button class="btn btn-sm btn-ghost" onclick="exitDrill()">退出练习</button>
+      </div>
+    </div>
+    <div class="progress-bar drill-bar" id="drillProgBar" title="本轮已过 ${done} 题，共 ${total} 题（答错的题会隔几道插回来重做，不重复占名额）"><div class="progress-fill" id="drillProgFill" style="width:${pct}%"></div></div>
+    ${st.resumed ? `<div style="font-size:.78rem;color:var(--text-muted);margin-top:6px;">⏸ 接着上次的进度往下练（上次停在第 ${st.resumeAt} 题）</div>` : ''}`;
 
   const fb = document.getElementById('drillFeedback');
   fb.className = 'feedback';
@@ -164,15 +334,35 @@ function renderDrillQuestion() {
   }
 }
 
+// 答完一题就把题头的进度推一格（重做不算新题）
+function updateDrillProgressUi() {
+  const st = drillState;
+  if (!st) return;
+  const total = st.baseCount || st.list.length;
+  const done = (st.covered || []).length;
+  const txt = document.getElementById('drillProgText');
+  if (txt) txt.textContent = `进度 ${done}/${total}`;
+  const fill = document.getElementById('drillProgFill');
+  if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  const bar = document.getElementById('drillProgBar');
+  if (bar) bar.title = `本轮已过 ${done} 题，共 ${total} 题（答错的题会隔几道插回来重做，不重复占名额）`;
+}
+
 // ── 作答 ──
 // tier：'full' 全对 / 'partial' 部分对 / 'wrong' 全错
-// 熟练度映射：全错 → 进错题 + 本轮末尾再出现一次；部分对 → 进"没全对"列表，下一轮排前面；全对 → 不进任何列表
+// 熟练度映射：全错 → 进错题 + 隔几道再插回来重做；部分对 → 进"没全对"列表，下一轮排前面；全对 → 不进任何列表
 function drillRecord(q, isCorrect, tier) {
   const t = tier || (isCorrect ? 'full' : 'wrong');
   masteryRecord(q, t);   // 熟练度与全局统计：和模拟作业共用
 
   const st = drillState;
   if (st) {
+    const cur = st.list[st.idx];
+    // 本轮进度：只数"不同的题"，重做不重复占名额
+    if (cur && !cur.retry && cur.orig !== undefined) {
+      if (!Array.isArray(st.covered)) st.covered = [];
+      if (!st.covered.includes(cur.orig)) st.covered.push(cur.orig);
+    }
     const rm = id => {
       let i = st.wrongIds.indexOf(id); if (i >= 0) st.wrongIds.splice(i, 1);
       i = st.partialIds.indexOf(id); if (i >= 0) st.partialIds.splice(i, 1);
@@ -180,15 +370,29 @@ function drillRecord(q, isCorrect, tier) {
     rm(q.id);
     if (t === 'wrong' && !st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
     if (t === 'partial' && !st.partialIds.includes(q.id)) st.partialIds.push(q.id);
-    // 全错的题当场重做：本轮末尾再排一次（重做时不再重复排队）
-    const cur = st.list[st.idx];
+    // 答错的题：隔几道再插回来重做（不是攒到最后统一做；同一题本轮只插一次）
     if (t === 'wrong' && cur && !cur.retry && !st.list.some(x => x.q === q && x.retry)) {
-      st.list.push({ type: cur.type, q, retry: true });
+      st.list.splice(drillRetryPos(st.idx, st.list.length), 0, { type: cur.type, q, retry: true, orig: cur.orig });
       st.retries = (st.retries || 0) + 1;
     }
   }
+  updateDrillProgressUi();
+  // 已判分，题面里的「提交 / 我忘了」再留着只会误点，直接撤掉
+  document.querySelectorAll('#drillBody .drill-submit-row').forEach(r => r.remove());
+  // 答完才给「深度解析」（没作答就给等于剧透）
+  if (typeof qaMount === 'function') qaMount(q);
   saveData(data);
   updateTopBar();
+}
+
+// 答错的题插回队列的位置：隔 2 道起，最多隔 8 道（题多时向后随机的范围也大些），快到队尾就落在队尾
+function drillRetryGap(total) {
+  const span = Math.max(2, Math.min(8, Math.round((total || 0) * 0.15)));
+  return 2 + Math.floor(Math.random() * span);
+}
+
+function drillRetryPos(idx, total) {
+  return Math.min(total, idx + 1 + drillRetryGap(total));
 }
 
 function drillFeedbackHtml(isCorrect, q, answerText, tier) {
@@ -202,7 +406,7 @@ function drillFeedbackHtml(isCorrect, q, answerText, tier) {
   const rate = (q.tries || 0) > 0 ? Math.round((q.correct || 0) / q.tries * 100) : 0;
   html += `<div style="font-size:.75rem;color:var(--text-muted);margin-top:6px;">这道题你已做 ${q.tries || 0} 次，正确率 ${rate}%</div>`;
   if (t === 'partial') html += `<div class="tier-note">没全对：这道题下一轮会排在前面（比全对多出现，比全错少）。</div>`;
-  if (t === 'wrong') html += `<div class="tier-note">答错了：这道题会在本轮末尾再出现一次。</div>`;
+  if (t === 'wrong') html += `<div class="tier-note">答错了：这道题会隔几道插回来重做一次。</div>`;
   return html;
 }
 
@@ -216,6 +420,7 @@ function drillShowFeedback(isCorrect, q, answerText, tier) {
   document.getElementById('drillActions').innerHTML = `
     <button class="btn btn-primary" onclick="drillNext()">${last ? '完成这一轮' : '下一题 →'}</button>`;
   drillState.answered = true;
+  drillSaveProgress();
 }
 
 function drillChoose(letter) {
@@ -302,6 +507,7 @@ function drillSubmit(isForgot) {
       <button class="btn btn-primary" onclick="drillSelfAssess(true)">我答对了</button>
       <button class="btn btn-ghost" onclick="drillSelfAssess(false)">我答错了</button>`;
     st.answered = true;
+    drillSaveProgress();
     return;
   }
 
@@ -479,6 +685,7 @@ function drillSelfAssess(ok) {
     dropFrom(q.id);
     if (!st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
   }
+  drillSaveProgress(false);
   saveData(data);
   updateTopBar();
   const last = st.idx >= st.list.length - 1;
@@ -494,7 +701,9 @@ function drillNext() {
   if (!st) return;
   if (st.idx < st.list.length - 1) {
     st.idx++;
+    st.resumed = false;
     renderDrillQuestion();
+    drillSaveProgress();
     return;
   }
   drillFinishRound();
@@ -505,6 +714,8 @@ function drillFinishRound() {
   const st = drillState;
   const kp = drillKp();
   if (!st || !kp) { exitDrill(); return; }
+  st.finished = true;
+  drillDropProgress(kp.id, st.mode);   // 这一轮练完了，不留"接着练"的档
   kp.drillRounds = (kp.drillRounds || 0) + 1;
   saveData(data);
 
@@ -519,7 +730,7 @@ function drillFinishRound() {
   const box = document.getElementById('drillDone');
   box.style.display = '';
   const parts = [`本轮 ${st.baseCount || st.list.length} 题`];
-  if (retries) parts.push(`答错的当场重做 ${retries} 次`);
+  if (retries) parts.push(`答错的隔几道插回来重做 ${retries} 次`);
   parts.push(wrongNow ? `还错 ${wrongNow} 道` : '没有全错的题');
   if (partialNow) parts.push(`部分对 ${partialNow} 道`);
   parts.push(`组内错题 ${s.wrong} 道`);
@@ -528,12 +739,12 @@ function drillFinishRound() {
     <p style="color:var(--text-secondary);font-size:.9rem;margin-bottom:12px;">
       ${escapeHtml(kp.content || '练习组')} · 第 ${kp.drillRounds} 轮 · ${parts.join(' · ')}
     </p>
-    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">下一轮会先出没全对的题（全错 → 部分对 → 全对）。</p>
+    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">这组已做 ${s.tried}/${Math.max(0, s.total - s.pending)} 题。下一轮会先出错过的、没全对的、还没做过的（全错 → 部分对 → 没做过 → 全对）。</p>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="startDrill('${kp.id}','seq')">🔁 再刷一遍</button>
       ${wrongNow ? `<button class="btn" onclick="startDrill('${kp.id}','wrong')">只练本轮错题（${wrongNow}）</button>` : ''}
       ${(wrongNow + partialNow) ? `<button class="btn" onclick="startDrill('${kp.id}','weak')">只练没全对的（${wrongNow + partialNow}）</button>` : ''}
-      <button class="btn btn-ghost" onclick="startDrill('${kp.id}','random')">🔀 随机再刷</button>
+      <button class="btn btn-ghost" onclick="startDrill('${kp.id}','random')" title="打乱题目顺序再刷一遍">🔀 乱序再刷</button>
       ${nextKp ? `<button class="btn btn-ghost" onclick="startDrill('${nextKp.id}','seq')">下一组 →</button>` : ''}
       <button class="btn btn-ghost" onclick="exitDrill()">返回列表</button>
     </div>`;
@@ -548,6 +759,7 @@ function resetDrill(kpId) {
     (kp.questions[t] || []).forEach(q => { q.tries = 0; q.correct = 0; q.lastWrong = false; q.lastPartial = false; q.partial = 0; });
   });
   kp.drillRounds = 0;
+  drillDropProgress(kpId);
   saveData(data);
   renderBank();
   renderDrillList();

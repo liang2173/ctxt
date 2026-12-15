@@ -90,7 +90,7 @@ function questionBodyHtml(q, o) {
       </div>`;
     });
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -110,7 +110,7 @@ function questionBodyHtml(q, o) {
       </div>`;
     });
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -122,7 +122,7 @@ function questionBodyHtml(q, o) {
         <span class="opt-letter">${letters[i]}</span><span>${escapeHtml(normOptionText(o2))}</span>
       </button>`).join('') + '</div>';
     if (multi && !exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -139,7 +139,7 @@ function questionBodyHtml(q, o) {
       html += `<div class="input-wrap"><input type="text" id="${ns}Text" placeholder="输入答案..." autocomplete="off"${oninput}></div>`;
     }
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">${submitLabel}</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -153,7 +153,7 @@ function questionBodyHtml(q, o) {
       html += `<div class="input-wrap"><textarea id="${ns}Area" placeholder="先自己写一遍，再看参考答案"${oninput}></textarea></div>`;
     }
     if (!exam) {
-      html += `<div class="btn-row" style="margin-top:10px;">
+      html += `<div class="btn-row drill-submit-row" style="margin-top:10px;">
         <button class="btn btn-primary" onclick="${ns}Submit()">提交并看答案</button>
         <button class="btn btn-ghost" onclick="${ns}Submit(true)">我忘了</button>
       </div>`;
@@ -717,6 +717,7 @@ function startExam(kpId) {
   const list = drillAllQuestions(kp).filter(x => !x.q.needsAnswer);
   if (!list.length) { toast('这组没有能判分的题（可能都待补答案）', 'error'); return; }
   if (examState && examState.timer) clearInterval(examState.timer);
+  if (drillState && drillHasProgress(drillState)) drillSaveProgress();   // 去考试前把练习进度留住
   drillState = null;
   examState = {
     kpId, list, idx: 0, answers: {},

@@ -28,7 +28,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .topbar-stat .lbl { font-size: .7rem; color: var(--text-muted); }
 
 /* Layout */
-.app-body { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+.app-body { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
 
 /* Tabs */
 .tabs { display: flex; gap: 4px; background: var(--card); border-radius: var(--radius); padding: 4px; margin-bottom: 24px; box-shadow: var(--shadow); }
@@ -37,7 +37,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .tab-btn.active { background: var(--primary); color: #fff; }
 
 /* Cards */
-.card { background: var(--card); border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 2rem; box-shadow: var(--shadow); margin-bottom: 20px; }
 .card-header { margin-bottom: 20px; }
 .card-title { font-size: 1.1rem; font-weight: 600; }
 
@@ -85,7 +85,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 /* Options */
 .options-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
 .option-btn { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: pointer; font-size: 1rem; transition: all .15s; text-align: left; color: var(--text); }
-.option-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+.option-btn:hover { border-color: #cbd5e1; background: #fbfcfe; box-shadow: 0 2px 8px rgba(15,23,42,.05); }
 .option-btn .opt-letter { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--bg); font-weight: 700; font-size: .85rem; flex-shrink: 0; }
 .option-btn.correct { border-color: var(--success); background: var(--success-light); }
 .option-btn.correct .opt-letter { background: var(--success); color: #fff; }
@@ -262,7 +262,15 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 @keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
 
 /* Responsive */
-.page-footer { text-align: center; padding: 24px 16px 32px; font-size: .75rem; color: var(--text-muted); max-width: 720px; margin: 0 auto; line-height: 1.6; }
+.page-footer { text-align: center; padding: 24px 16px 32px; font-size: .75rem; color: var(--text-muted); max-width: 960px; margin: 0 auto; line-height: 1.6; }
+
+/* 宽屏：版面放宽的同时把基准字号一起放大，避免「框大了字还那么小」 */
+@media (min-width: 1280px) { html { font-size: 17px; } }
+@media (min-width: 1600px) { html { font-size: 18px; } }
+@media (min-width: 1440px) {
+  .app-body, .page-footer { max-width: 1040px; }
+  .topbar-center { max-width: 560px; }
+}
 
 @media (max-width: 600px) {
   .topbar { padding: 0 12px; height: 50px; }
@@ -338,6 +346,38 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .drill-title { font-size: .92rem; font-weight: 600; margin-bottom: 4px; }
 .drill-meta { font-size: .78rem; color: var(--text-muted); }
 .drill-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.drill-bar { height: 6px; margin-top: 8px; }
+#drillActions { justify-content: flex-end; }
+.drill-pos-retry { color: var(--warning); font-weight: 600; }
+
+/* 深度解析（按需调用，生成后存本地） */
+.qa-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.qa-tip { font-size: .76rem; color: var(--text-muted); }
+.qa-warn { color: var(--warning); }
+.qa-panel { margin-top: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; }
+.qa-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.qa-panel-meta { font-size: .74rem; color: var(--text-muted); }
+.qa-panel-body { font-size: .9rem; line-height: 1.8; white-space: pre-wrap; color: var(--text); }
+.qa-link { background: none; border: none; padding: 0; font-size: .74rem; color: var(--primary); cursor: pointer; font-family: inherit; }
+.qa-link:hover { text-decoration: underline; }
+.qa-confirm { text-align: center; padding: 26px 24px; max-width: 420px; }
+.qa-confirm h3 { font-size: 1.05rem; margin: 12px 0 8px; }
+.qa-confirm p { font-size: .85rem; color: var(--text-secondary); line-height: 1.75; margin-bottom: 18px; }
+.qa-panel-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.qa-chat { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.qa-chat-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.qa-msg { max-width: 86%; padding: 8px 12px; border-radius: 10px; font-size: .86rem; line-height: 1.7; white-space: pre-wrap; }
+.qa-msg.me { align-self: flex-end; background: var(--primary-light, #eef2ff); color: var(--text); }
+.qa-msg.ai { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+.qa-msg.qa-err { color: var(--danger); border-color: var(--danger); }
+.qa-chat-note { font-size: .74rem; color: var(--warning); margin-bottom: 6px; }
+.qa-chat-empty { font-size: .8rem; color: var(--text-muted); padding: 4px 2px; }
+.qa-chat-input { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+.qa-chat-input textarea { flex: 1; min-height: 46px; max-height: 120px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .86rem; font-family: inherit; resize: vertical; }
+@media (max-width: 640px) {
+  .qa-panel { padding: 12px 13px; }
+  .qa-panel-body { font-size: .88rem; }
+}
 #drillBody .question-text { margin-bottom: 12px; }
 #drillBody .options-list { display: flex; flex-direction: column; }
 #drillBody textarea { width: 100%; min-height: 90px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .9rem; font-family: inherit; resize: vertical; }
@@ -367,8 +407,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .options-list > .option-btn { width: 100%; }
 #examBody .options-list { display: flex; flex-direction: column; }
 #drillBody .q-images, #examBody .q-images { margin: 8px 0 14px; }
-.option-btn.selected { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
-.option-btn.selected .opt-letter { background: var(--primary); color: #fff; }
+.option-btn.selected:not(.correct):not(.wrong) { border-color: var(--primary); background: var(--primary-light, #eef2ff); box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+.option-btn.selected:not(.correct):not(.wrong) .opt-letter { background: var(--primary); color: #fff; }
 
 /* ── 模拟考试 ── */
 .exam-sheet { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
