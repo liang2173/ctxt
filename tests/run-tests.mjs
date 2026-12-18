@@ -89,6 +89,9 @@ const src = [
   fn('05-ai-generator.js', '_salvageTopObjects'),
   fn('05-ai-generator.js', '_salvageQuestionObjects'),
   fn('05-ai-generator.js', 'safeParseJSON'),
+  fn('05-ai-generator.js', 'parseSplitResult'),
+  fn('05-ai-generator.js', 'buildKPQuestionsPrompt'),
+  fn('05-ai-generator.js', 'mergeKPsToOne'),
   fn('01-utility.js', 'isMultiQuestion'),
   fn('01-utility.js', 'multiAnswerTexts'),
   fn('01-utility.js', 'gradeMulti'),
@@ -161,6 +164,7 @@ const {
   drillSessionSnapshot, drillSnapProgress, drillRetryGap, drillRetryPos, drillSessionRestore, drillViewOf, drillStats, parseManualText,
   normalizeBaseUrl, getBaseUrl, chatCompletionsUrl, stripCodeFences, parseSSE, describeApiError,
   stripLineDecor, scanQuestionHeads, splitOversizedBlock, computeMissingNumbers, safeParseJSON, dedupeExtractItems,
+  parseSplitResult, buildKPQuestionsPrompt, mergeKPsToOne,
   isMultiQuestion, multiAnswerTexts, gradeMulti, answerLettersOf, normalizeSourceText,
   findLoose, locateAnchor, blockStartAt, buildStructurePlan,
   extendSharedStart, sharedGroupSnippet, findSharedStem, mergeSharedItems, buildSharedGroupItem,
@@ -1996,6 +2000,41 @@ test('有效字数不计空白和 docx 加粗标记，标点与英文字母照�
   assert.equal(countEffectiveChars('字字 字\n\n**重点**，MODIS！'), '字字字重点，MODIS！'.length);
   assert.equal(countEffectiveChars('  \n\t\u3000  '), 0);
   assert.equal(countEffectiveChars(null), 0);
+});
+
+console.log('\n[24] 两阶段生成：先拆知识点清单，再逐条出题');
+
+test('拆分结果：兼容对象/数组、去掉空条、保留顺序和 tags', () => {
+  const a = parseSplitResult({ knowledge_points: [
+    { content: '第一条原文', tags: ['概念'] },
+    { content: '  ' },
+    '第二条原文',
+    { text: '第三条原文', tags: '不是数组' }
+  ] });
+  assert.equal(a.length, 3);
+  assert.deepEqual(Array.from(a, x => x.content), ['第一条原文', '第二条原文', '第三条原文']);
+  assert.deepEqual(Array.from(a[0].tags), ['概念']);
+  assert.deepEqual(Array.from(a[2].tags), []);
+  assert.equal(parseSplitResult([{ content: '数组里的知识点' }])[0].content, '数组里的知识点');
+  assert.equal(parseSplitResult({}).length, 0);
+});
+
+test('逐条出题提示词明确只处理一条', () => {
+  const p = buildKPQuestionsPrompt('狭义遥感的概念原文');
+  assert.ok(p.includes('只放这一条'));
+  assert.ok(p.includes('不要拆分也不要合并'));
+  assert.ok(p.includes('狭义遥感的概念原文'));
+});
+
+test('模型多拆了几条时合并回一条，content 以程序传入原文为准', () => {
+  const a = { content: '模型改写一', tags: [], questions: { choice: [{ id: 1 }], fill_blank: [], short_answer: [] } };
+  const b = { content: '模型改写二', tags: ['标签'], questions: { choice: [{ id: 2 }], fill_blank: [{ id: 3 }], short_answer: [] } };
+  const m = mergeKPsToOne([a, b], '程序传入的原文', ['原文标签']);
+  assert.equal(m.content, '程序传入的原文');
+  assert.deepEqual(Array.from(m.tags), ['原文标签']);
+  assert.equal(m.questions.choice.length, 2);
+  assert.equal(m.questions.fill_blank.length, 1);
+  assert.equal(mergeKPsToOne([], '原文', []), null);
 });
 
 test('30000 上限按有效字数：3万字正文夹带换行/空白/加粗标记仍通过', () => {

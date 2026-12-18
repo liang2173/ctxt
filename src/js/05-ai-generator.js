@@ -147,6 +147,58 @@ const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。
 }`;
 
 // ──────────────────────────────────────
+// 两阶段生成（程序控制拆分，用户仍只上传一次）：
+// 阶段 1 只拆知识点清单（小输出）；阶段 2 每次只给一条知识点出题（小输出）
+// 这样不用压缩原有出题提示词，也不会因单次输出太长被 8192 token 截断
+// ──────────────────────────────────────
+const SPLIT_SYSTEM_PROMPT = `你是一个知识点拆分器。请把用户给的学习资料按原有章节、小节、概念边界拆成若干独立知识点。
+
+要求：
+1. 每条 content 必须是原文的连续片段，一字不改（保留编号、标点、[图N] 标记）；不要总结、不要改写、不要跨段拼接。
+2. 按原文顺序输出，不重叠、不遗漏；原本一节里包含多个独立考点时继续拆开；每条以一个可独立考查的小概念/小考点为单位，不要整章塞成一条。
+3. 这一步只拆知识点，不要出题，不要写解析。
+4. 只输出合法 JSON，不要 markdown 代码块，格式如下：
+{"knowledge_points":[{"content":"原文片段","tags":["可选的角度标签"]}]}`;
+
+function parseSplitResult(aiObj) {
+  const rawList = Array.isArray(aiObj) ? aiObj
+    : (aiObj && (aiObj.knowledge_points || aiObj.knowledgePoints || aiObj.items)) || [];
+  const out = [];
+  rawList.forEach(item => {
+    if (typeof item === 'string') {
+      const s = item.trim();
+      if (s) out.push({ content: s, tags: [] });
+      return;
+    }
+    if (!item || typeof item !== 'object') return;
+    const content = String(item.content || item.text || '').trim();
+    if (!content) return;
+    const tags = Array.isArray(item.tags) ? item.tags.map(x => String(x)).filter(Boolean) : [];
+    out.push({ content, tags });
+  });
+  return out;
+}
+
+function buildKPQuestionsPrompt(kpContent) {
+  return '请只为下面这一条知识点出题：knowledge_points 数组里只放这一条，不要拆分也不要合并，content 原样保留，id 用 "kp_001"。\n\n' + kpContent;
+}
+
+// 模型偶尔不听话把一条又拆成几条：合并回一条，content 以程序传进去的原文为准
+function mergeKPsToOne(rawKPs, content, tags) {
+  if (!rawKPs || !rawKPs.length) return null;
+  const merged = rawKPs[0];
+  for (let i = 1; i < rawKPs.length; i++) {
+    ['choice', 'fill_blank', 'short_answer'].forEach(t => {
+      if (!merged.questions[t]) merged.questions[t] = [];
+      merged.questions[t] = merged.questions[t].concat(rawKPs[i].questions[t] || []);
+    });
+  }
+  merged.content = content;
+  if (tags && tags.length) merged.tags = tags.slice();
+  return merged;
+}
+
+// ──────────────────────────────────────
 // 接口地址：默认 DeepSeek 官方，可改成任何 OpenAI 兼容的网关
 // ──────────────────────────────────────
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
@@ -369,7 +421,7 @@ async function callDeepSeekAPI(userText, onChunk, images) {
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userContent }
     ],
-    temperature: 0.7,
+    temperature: 0.3,
     max_tokens: 8192,
     response_format: { type: 'json_object' },
     stream: true
@@ -388,6 +440,50 @@ async function callDeepSeekAPI(userText, onChunk, images) {
     e.finishReason = finishReason || e.finishReason || '';
     throw e;
   }
+}
+
+// 阶段 1：只让模型拆知识点清单，不生成题目
+async function callSplitKnowledgePoints(userText, onChunk) {
+  if (!settings.apiKey) throw new Error('请先在「设置」页填写 API Key');
+  const model = settings.model || 'deepseek-chat';
+  const { content, raw, finishReason } = await streamChatCompletion({
+    model,
+    messages: [
+      { role: 'system', content: SPLIT_SYSTEM_PROMPT },
+      { role: 'user', content: `请把以下资料拆成知识点：\n\n${userText}` }
+    ],
+    temperature: 0.2,
+    max_tokens: 2048,
+    response_format: { type: 'json_object' },
+    stream: true
+  }, onChunk);
+  if (!content || !content.trim()) {
+    const err = new Error(`拆分知识点返回空内容${finishReason ? '（finish_reason: ' + finishReason + '）' : ''}`);
+    err.retryable = true;
+    err.finishReason = finishReason || '';
+    throw err;
+  }
+  let obj;
+  try {
+    obj = safeParseJSON(content, raw);
+  } catch (e) {
+    e.apiParseError = true;
+    e.finishReason = finishReason || e.finishReason || '';
+    throw e;
+  }
+  const list = parseSplitResult(obj);
+  if (!list.length) {
+    const err = new Error('拆分知识点返回的 JSON 里没有知识点');
+    err.retryable = true;
+    err.finishReason = finishReason || '';
+    throw err;
+  }
+  return list;
+}
+
+// 阶段 2：只给一条知识点出题，复用原来的完整出题提示词
+async function callOneKPQuestions(kpContent, onChunk, images) {
+  return callDeepSeekAPI(buildKPQuestionsPrompt(kpContent), onChunk, images);
 }
 
 // ──────────────────────────────────────

@@ -290,7 +290,7 @@ async function aiGenerate() {
   // 有明确小节标题的文档按标题数估算考点；否则沿用段落粗略估计（约 3 段 1 个）
   const estimatedItems = estimateKnowledgePoints(text);
   const paraCount = text.split(/\n\n|\n/).filter(p => p.trim()).length;
-  const estimatedTokens = chunks.length * 4000;
+  const estimatedTokens = chunks.length * 2200 + Math.max(estimatedItems || 0, chunks.length) * 4500;
 
   panel.style.display = 'none';
   summary.style.display = '';
@@ -308,10 +308,10 @@ async function aiGenerate() {
       <div class="ai-summary-card" style="border-left-color:var(--primary);">
         <div class="ai-summary-card-title">📝 检测到约 <strong>${estimatedItems || '?'}</strong> 个知识点 <span style="font-size:.72rem;color:var(--text-muted);cursor:pointer;font-weight:400;" onclick="togglePreCheckOriginal()">（编辑原文）</span></div>
         <div class="ai-summary-card-meta">
-          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${charCount} 字（有效字数，不计空白与加粗标记）${chunks.length > 1 ? `，按小节/标题边界自动分 ${chunks.length} 批调用 API` : '，单次调用即可完成'}</span>
+          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${charCount} 字（有效字数，不计空白与加粗标记）${chunks.length > 1 ? `，按小节/标题边界分 ${chunks.length} 批：每批先拆知识点清单，再逐条出题（程序自动完成，只需等结果）` : '：先拆知识点清单，再逐条出题（程序自动完成，只需等结果）'}</span>
         </div>
         <div class="ai-summary-card-meta" style="margin-top:4px;">
-          <span style="font-size:.78rem;color:var(--text-muted);">预计消耗约 ${estimatedTokens} token${chunks.length > 1 ? ` · 整个过程约需 ${chunks.length * 15}-${chunks.length * 30} 秒` : ''}</span>
+          <span style="font-size:.78rem;color:var(--text-muted);">预计消耗约 ${estimatedTokens} token${chunks.length > 1 ? ` · 整个过程约需 ${Math.max(30, Math.round(estimatedTokens / 500))}-${Math.max(60, Math.round(estimatedTokens / 250))} 秒` : ''}</span>
         </div>
         <div id="preCheckOriginal" style="display:none;margin-top:10px;">
           <textarea id="preCheckTextarea" style="width:100%;min-height:150px;max-height:300px;padding:10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.78rem;line-height:1.6;font-family:inherit;resize:vertical;outline:none;">${escapeHtml(text)}</textarea>
@@ -425,40 +425,87 @@ function splitChunkInHalf(text) {
   return splitList(sentences);
 }
 
-// 生成一块：解析/截断错误时自动对半拆开重试（最多 2 层），空返回不瞎拆
-async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk) {
+function newQAStats() {
+  return { choiceFixed: 0, choiceDropped: 0, fillDropped: 0, shortDropped: 0, kpDropped: 0, questions: 0 };
+}
+
+function addQAStats(dst, src) {
+  Object.keys(dst).forEach(k => { dst[k] += (src && src[k]) || 0; });
+}
+
+// 生成一块：先单独拆知识点（小输出），再逐条知识点出题（小输出）。
+// 解析/截断错误时优先只拆当前知识点；仍不行再对半拆整块（最多 2 层）。
+async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk, onStage) {
+  let kpList;
   try {
-    const result = await callDeepSeekAPI(chunk, onChunk, imgs);
-    const parsed = parseAIResult(result);
-    const checked = validateAndRepair(parsed);
-    if (!checked.kps || checked.kps.length === 0) {
-      const err = new Error('AI 返回的 JSON 里没有合格题目（可能输出被截断或格式不对）');
-      err.retryable = true;
-      throw err;
-    }
-    attachImagesToKPs(checked.kps, imgs);
-    return checked;
+    if (onStage) onStage({ phase: 'split', label, depth });
+    kpList = await callSplitKnowledgePoints(chunk, onChunk);
+    if (onStage) onStage({ phase: 'splitDone', label, total: kpList.length, depth });
   } catch (e) {
     const parts = (depth < 2 && (e.retryable || e.apiParseError || e.finishReason === 'length'))
       ? splitChunkInHalf(chunk) : [];
     if (parts.length !== 2) throw e;
-    toast(`⚠️ ${label} 输出异常，已拆成 2 小段重试`, 'info');
-    const merged = {
-      kps: [],
-      stats: { choiceFixed: 0, choiceDropped: 0, fillDropped: 0, shortDropped: 0, kpDropped: 0, questions: 0 }
-    };
+    toast(`⚠️ ${label} 拆分知识点异常，已拆成 2 小段重试`, 'info');
+    const merged = { kps: [], stats: newQAStats(), failedParts: [] };
     let lastErr = null;
     for (let pi = 0; pi < parts.length; pi++) {
       const subImgs = imgs.filter(im => parts[pi].includes('[图' + im.marker + ']'));
       try {
-        const r = await generateChunkWithFallback(parts[pi], subImgs, `${label}-${pi + 1}`, depth + 1, onChunk);
+        const r = await generateChunkWithFallback(parts[pi], subImgs, `${label}-${pi + 1}`, depth + 1, onChunk, onStage);
         merged.kps.push(...r.kps);
-        Object.keys(merged.stats).forEach(k => { merged.stats[k] += (r.stats && r.stats[k]) || 0; });
+        addQAStats(merged.stats, r.stats);
+        if (r.failedParts) merged.failedParts.push(...r.failedParts);
       } catch (e2) { lastErr = e2; }
     }
     if (merged.kps.length) return merged;
     throw lastErr || e;
   }
+
+  const merged = { kps: [], stats: newQAStats(), failedParts: [] };
+  let lastErr = null;
+  for (let ki = 0; ki < kpList.length; ki++) {
+    const item = kpList[ki];
+    if (onStage) onStage({ phase: 'kpStart', label, index: ki + 1, total: kpList.length, current: item.content, depth });
+    const subImgs = imgs.filter(im => item.content.includes('[图' + im.marker + ']'));
+    try {
+      const result = await callOneKPQuestions(item.content, onChunk, subImgs);
+      const rawKPs = parseAIResult(result);
+      const one = mergeKPsToOne(rawKPs, item.content, item.tags);
+      const checked = validateAndRepair(one ? [one] : []);
+      if (!checked.kps || checked.kps.length === 0) {
+        const err = new Error('这一条知识点没有生成合格题目（可能输出被截断或格式不对）');
+        err.retryable = true;
+        throw err;
+      }
+      attachImagesToKPs(checked.kps, subImgs);
+      merged.kps.push(...checked.kps);
+      addQAStats(merged.stats, checked.stats);
+      if (onStage) onStage({ phase: 'kpDone', label, index: ki + 1, total: kpList.length, depth });
+    } catch (e) {
+      lastErr = e;
+      let recovered = false;
+      const parts = (depth < 2 && (e.retryable || e.apiParseError || e.finishReason === 'length'))
+        ? splitChunkInHalf(item.content) : [];
+      if (parts.length === 2) {
+        toast(`⚠️ ${label} 的第 ${ki + 1} 条知识点出题异常，已拆成 2 小段重试`, 'info');
+        for (let pi = 0; pi < parts.length; pi++) {
+          const subImgs2 = imgs.filter(im => parts[pi].includes('[图' + im.marker + ']'));
+          try {
+            const r = await generateChunkWithFallback(parts[pi], subImgs2, `${label}-知识点${ki + 1}-${pi + 1}`, depth + 1, onChunk, onStage);
+            merged.kps.push(...r.kps);
+            addQAStats(merged.stats, r.stats);
+            if (r.failedParts) merged.failedParts.push(...r.failedParts);
+            recovered = true;
+          } catch (e2) { lastErr = e2; }
+        }
+      }
+      if (!recovered) {
+        merged.failedParts.push({ label: `${label}·第${ki + 1}条知识点`, text: item.content });
+      }
+    }
+  }
+  if (merged.kps.length) return merged;
+  throw lastErr || new Error('AI 未能生成有效题目（可能输出被截断或格式不对）');
 }
 
 function restoreOriginalText() {
@@ -527,13 +574,32 @@ async function doGenerate(text) {
 
       let chunkKPs = [];
       const chunkImgs = docImages.filter(im => chunk.includes('[图' + im.marker + ']'));
+      const stagePrefix = () => (chunkLabel ? chunkLabel + ' · ' : '');
+      const onStage = (info) => {
+        const pre = stagePrefix();
+        if (info.phase === 'split') {
+          document.getElementById('aiProgressText').textContent = pre + '正在拆分知识点...';
+          document.getElementById('stageAnalyze').className = 'ai-stage active';
+        } else if (info.phase === 'splitDone') {
+          document.getElementById('stageAnalyze').className = 'ai-stage done';
+          document.getElementById('stageChoice').className = 'ai-stage active';
+          document.getElementById('aiProgressText').textContent = pre + `拆出 ${info.total} 个知识点，开始逐条出题...`;
+          const pct = Math.round(((ci + 0.15) / chunks.length) * 100);
+          document.getElementById('aiProgressFill').style.width = Math.min(95, pct) + '%';
+        } else if (info.phase === 'kpStart') {
+          const shortText = String(info.current || '').replace(/\s+/g, ' ').slice(0, 20);
+          document.getElementById('aiProgressText').textContent = `${pre}出题 ${info.index}/${info.total}：${shortText}${(info.current || '').length > 20 ? '…' : ''}`;
+          document.getElementById('stageChoice').className = 'ai-stage active';
+          document.getElementById('stageFill').className = 'ai-stage';
+          document.getElementById('stageShort').className = 'ai-stage';
+        } else if (info.phase === 'kpDone') {
+          chunkKpCount = info.index;
+          const pct = Math.round(((ci + 0.15 + 0.85 * (info.index / Math.max(1, info.total))) / chunks.length) * 100);
+          document.getElementById('aiProgressFill').style.width = Math.min(95, pct) + '%';
+        }
+      };
       try {
         const checked = await generateChunkWithFallback(chunk, chunkImgs, chunkLabel || '本批', 0, (accumulated) => {
-          const kpMatches = accumulated.match(/"id"\s*:\s*"kp_/g);
-          if (kpMatches && kpMatches.length > chunkKpCount) {
-            chunkKpCount = kpMatches.length;
-            document.getElementById('stageAnalyze').className = 'ai-stage done';
-          }
           if (!chunkHasChoice && accumulated.includes('"choice"')) {
             chunkHasChoice = true; document.getElementById('stageChoice').className = 'ai-stage active';
           }
@@ -545,13 +611,8 @@ async function doGenerate(text) {
             chunkHasShort = true; document.getElementById('stageFill').className = 'ai-stage done';
             document.getElementById('stageShort').className = 'ai-stage active';
           }
-          const overallPct = Math.round(((ci + Math.min(0.9, accumulated.length / Math.max(accumulated.length + 600, 2000))) / chunks.length) * 100);
-          document.getElementById('aiProgressFill').style.width = Math.min(95, overallPct) + '%';
-          document.getElementById('aiProgressText').textContent = chunkLabel
-            ? `${chunkLabel} · 已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`
-            : `已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`;
           streamContent.textContent = accumulated;
-        });
+        }, onStage);
         chunkKPs = checked.kps;
         qaTotals.choiceFixed += checked.stats.choiceFixed;
         qaTotals.choiceDropped += checked.stats.choiceDropped;
@@ -559,6 +620,10 @@ async function doGenerate(text) {
         qaTotals.shortDropped += checked.stats.shortDropped;
         qaTotals.kpDropped += checked.stats.kpDropped;
         qaTotals.questions += checked.stats.questions;
+        if (checked.failedParts && checked.failedParts.length) {
+          checked.failedParts.forEach(fp => failedChunks.push(fp));
+          toast(`⚠️ ${chunkLabel || `第${ci + 1}/${chunks.length}批`}有 ${checked.failedParts.length} 个知识点没生成成功，可结束后重试失败部分`, 'error');
+        }
       } catch (e) {
         lastChunkErr = e;
         failedChunks.push({ label: chunkLabel || `第${ci + 1}批`, text: chunk });
@@ -611,7 +676,7 @@ async function doGenerate(text) {
     const qaLine = (qaTotals.choiceFixed || droppedTotal || qaTotals.kpDropped)
       ? `<div style="font-size:.75rem;color:#92400e;background:#fef3c7;border-radius:6px;padding:6px 10px;margin-top:6px;">🧪 质检：修正 ${qaTotals.choiceFixed} 道选择题答案，剔除 ${droppedTotal} 道不合格题目（选择 ${qaTotals.choiceDropped} / 填空 ${qaTotals.fillDropped} / 简答 ${qaTotals.shortDropped}）${qaTotals.kpDropped ? `，另有 ${qaTotals.kpDropped} 个知识点因无合格题目被跳过` : ''}</div>`
       : '';
-    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${trialMode ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（试跑：只生成了第 1 批${trialRemain > 0 ? `，剩余 ${trialRemain} 批未生成` : ''}）</span>` : isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 次调用 API 完成）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span></div>${qaLine}<div class="ai-summary-cards">`;
+    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${trialMode ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（试跑：只生成了第 1 批${trialRemain > 0 ? `，剩余 ${trialRemain} 批未生成` : ''}）</span>` : isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 批：先拆知识点清单，再逐条出题）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span></div>${qaLine}<div class="ai-summary-cards">`;
     displayKPs.forEach(kp => {
       const cQ = kp.questions.choice?.length || 0;
       const fQ = kp.questions.fill_blank?.length || 0;
