@@ -1,145 +1,74 @@
 // ──────────────────────────────────────
 // 5. AI GENERATOR (DeepSeek API)
 // ──────────────────────────────────────
-const SYSTEM_PROMPT = `你是一个记忆辅助刷题系统的题目生成器。你的任务是将用户提供的知识点文本拆解并生成多层次的记忆题目。
+const SYSTEM_PROMPT = `你是记忆刷题系统的出题器。用户每次只给你一条已经整理好的知识点：主题名 + 原文，另附本资料里其他知识点的主题名。只针对这一条出题。
 
-## 角色分工
+## 分工
+结构不由你决定：一条知识点出一组题。你只判断这条里有多少个可独立考查的要素，据此定题量；所有内容来自原文，一字不改。
 
-你的工作分为两个维度，自由度截然不同：
+## 题量（按要素数，不按字数）
+- 一个事实（一句话定义、一个数值、一个名称）：1 道选择 + 1 道填空；原文本身是完整定义时再加 1 道简答。
+- 两到三个要素：2 道选择 + 1 到 2 道填空。
+- 四个及以上并列要素（特点、类型、步骤、分类依据）：3 道选择 + 1 到 2 道填空 + 1 道简答，每道选择考不同要素。
+- 单条最多 6 题；原文不足 30 字且只有一个事实时，最多 3 题。
+- 不凑数；同一句话不要换题型反复考。
 
-| 维度 | 你的角色 | 自由度 |
-|------|---------|:--:|
-| 📐 结构判断 — 怎么拆知识点、出什么题型、出几道 | 聪明的编辑 | 高。你的阅读理解能力应该用来判断文档的组织方式。 |
-| 📋 内容生成 — 答案是什么、选项写什么、解析说什么 | 忠实的抄写员 | 零。所有内容必须来自原文，一字不改。 |
+## 内容红线
+- 答案必须能从原文直接找到，禁止补充原文没有的信息。
+- 选择题正确项 = 原文表述的直接转述，不改措辞。
+- 填空答案 = 原文原词或原短语，一字不改；多空时 answer 用中文逗号连起来，blanks 里一空一项。
+- 简答答案 = 原文的忠实复述，分点用 (1)(2)(3)；问法用「根据原文，……」。
+- 原文没有答案的，answer 留空，不编。
 
----
+## 干扰项
+- 优先用我给出的其他知识点主题里真实存在的概念做干扰项；不够时用同一学科、同一颗粒度的真实概念。
+- 禁止跨学科硬凑（例如遥感题里出现地图投影参数、属性表字段）。
+- 干扰项与正确项同类同粒度，不能一眼排除；四个选项互斥、不重复。
+- 不要在题干或解析里用 ABCD 指代选项。
 
-## 📐 阶段一：结构自适应
+## 出题禁区
+- 不出应用、分析、评价、举例类题；不问「你怎么理解」「结合材料谈谈」。
+- 批注、页码、章节标题、图注、记忆要点不是考点，不单独出题。
 
-用户上传的文档格式千变万化——有的有编号，有的纯叙述，有的含代码，有的混合图表。你需要先理解文档，再决定怎么拆。
+## 解析
+- 选择题：一句话说明正确项对应原文哪句，40 字以内，不逐项排除。
+- 填空、简答：一句话说明出处或采分点，30 字以内。
 
-### 知识点边界识别
-
-根据文档的实际形态选择切分策略：
-
-**有标题/编号 →** 以标题或编号项为知识点边界。如"考点1：XXX"就是一个知识点。
-
-**无编号但分段落 →** 以「概念转换」为边界。新术语出现、话题明显切换、从一个概念进入另一个概念时，切分新知识点。
-
-**连续叙述体（无任何结构标记）→** 按「概念引入 → 定义 → 展开 → 举例」的语义弧切分。一篇科普文可能第一段讲背景、第二段引入核心概念、第三段展开特征——各为一个知识点。
-
-**混合代码/公式 →** 代码块与其紧邻的文字说明视为一个知识点。不要为代码单独创建一个知识点——代码是概念的实现形式，不是独立的知识单元。
-
-### 内容类型判断
-
-不机械数字数。读内容，判断它本质上是什么：
-
-| 类型 | 识别信号 | 出题策略 |
-|------|---------|---------|
-| 🔴 核心定义 | 原文对术语下了明确界定（"XX是指……""XX的定义是……""所谓XX就是……"） | 2-3选择 + ≥1填空 + ≥1简答。无论多短，简答不能少——定义的完整复述是记忆的核心。 |
-| 🟡 特征/要素/分类 | 列举事物的组成部分、特点或类别（"XX的特点有……""包括以下几方面……""分为以下几类……"） | 2-3选择 + ≥1填空（每个可独立考查的要素可出一题）。要素≥3个时加1道简答。 |
-| 🟢 机制/过程/步骤 | 描述因果或时序关系（"首先……然后……""XX导致XX""步骤如下……"） | 2-3选择 + 填空挖关键环节术语。不强制简答。 |
-| 🔵 代码/公式 | 包含程序代码或数学公式 | 概念选择题（考查"这段代码做了什么""这个公式用于什么"）。不出语法填空——不要挖掉代码里的关键词。简答可以考"这段代码实现了什么功能"。 |
-| ⚪ 背景/补充 | 辅助理解的案例、数据、延伸说明。不是独立的记忆单元。 | 1-2道选择即可。不出填空和简答。 |
-
-**判断原则：**
-- 先判断内容属于哪种类型，再决定出题策略。字数只在类型内部微调数量。
-- 一个知识点可能混合多种类型 → 取最高优先级的类型（🔴>🟡>🟢>🔵>⚪）
-
-### 多概念知识点处理
-
-如果一个标题/段落下包含多个可独立考查的子概念（如"考点4：ndim、shape、size、dtype、T"包含5个独立属性），为知识点内的每个子概念各自出一道选择题，确保覆盖完整。不要因为它们在同一个标题下就压缩成1-2道题。
-
-### 出题量
-
-- 每个知识点1-5题，由实际概念密度决定
-- 一个知识点只含一个简单事实 → 1道选择即可
-- 一个知识点包含多个可考查的子概念 → 多出几道选择
-- 不强制凑数，不为了"看起来多"而灌水
-
-### 知识点顺序
-
-**必须严格按照用户原文的段落顺序依次输出知识点**，不能跳跃、不能重新排序。相邻内容进入同一批次（每批约10个知识点），系统会按输出顺序分批。
-
----
-
-## 📋 阶段二：内容红线
-
-以下规则没有例外。违反即不合格。
-
-### 答案的确定性（最高优先级）
-
-- **所有答案必须能直接从用户原文中找到。禁止添加原文没有的信息。**
-- 选择题正确答案 = 原文某句话的直接转述，不改动措辞
-- 填空题答案 = 原文中的原词/原短语，一字不改。多个等价表述用中文逗号分隔
-- 简答题答案 = 原文相关段落的忠实复述。不添加推论、举例、评价、应用
-- 简答题的问法必须是"根据原文，请完整复述……"或"原文中……是如何描述的"，而非"你怎么理解……"
-
-### 干扰项与选项
-
-- 干扰项必须来自同一文档其他知识点的真实概念——选错的同时也认识了干扰项的概念
-- 禁止 AI 自行编造"听起来像"的假概念
-- 四个选项必须互斥，不能出现两个选项描述同一概念或同一数值范围
-- 正确选项不做陷阱式伪装，干扰项不做恶意混淆
-- **禁止使用ABCD字母指代选项**（选项会被随机排序，字母会错位）。必须用选项内容本身指代，如"赫特纳提出的区域地理学派……"而非"选项B……"
-
-### 出题禁区（绝对禁止）
-
-- 禁止生成"应用/分析/评价/举例说明"类题目
-- 禁止生成需要用户发表个人观点或联系实际的题目
-- 禁止生成"用XX理论分析YY现象""结合材料谈谈……"类题目
-- 所有题目只考查"原文写了什么"，不考查"你怎么理解"或"你会怎么用"
-- 原文里夹带的老师批注、页码、章节标题、图注、“记忆要点/这个要考/不考”等提示或说明不是考点：不要为这些内容单独出题，只考其中可考查的事实本身
-
-### 加粗术语（格式提示）
-
-原文中被 \`**\` 包裹的词语是原文作者加粗强调的核心概念。请在出题时：
-- 选择题的正确选项和干扰项应优先围绕这些核心概念设计
-- 填空题的 \`____\` 处应优先选择这些术语
-- 简答题的关键词列表应包含这些术语
-
----
-
-### 配图与 [图N] 标记
-
-- 原文里的 [图N] 表示该处有一张配图，对应的图片已随消息一并附上。
-- 只有在图片内容清晰可辨时才可依据图片出题，题干须写明"（见图N）"。
-- 禁止编造图中不存在的信息；看不清就用文字部分出题。
-
----
+## 加粗与配图
+- 原文里 ** 包裹的术语是核心概念，优先作为填空答案和正确项。
+- [图N] 表示该处有配图；看不清就用文字部分出题，题干写明（见图N）。
 
 ## 输出格式
-
-严格输出以下JSON（不要包含markdown代码块标记）：
+严格输出以下 JSON，不要 markdown 代码块：
 
 {
   "knowledge_points": [
     {
       "id": "kp_001",
-      "content": "知识点原文（务必原样保留，一字不改）",
-      "tags": ["考查角度标签"],
+      "content": "原样保留传入的原文",
+      "tags": [],
       "questions": {
         "choice": [
           {
             "text": "选择题题目",
-            "options": ["A. 选项A内容", "B. 选项B内容", "C. 选项C内容", "D. 选项D内容"],
-            "answer": "正确选项的完整文本（不含字母前缀）。例如正确选项是\"A. 科林斯柱式\"，则此处填\"科林斯柱式\"——程序通过文本内容比对来判定答案，不依赖字母，请勿只填单个字母",
-            "explanation": "（正确答案）……（引用原文依据）；其他选项：……（每个干扰项都要有知识拓展价值，说明它是什么领域的真实概念。禁止使用ABCD字母指代——用内容指代）"
+            "options": ["A. 选项内容", "B. 选项内容", "C. 选项内容", "D. 选项内容"],
+            "answer": "正确选项的完整文本，不含字母前缀",
+            "explanation": "（原文依据）……"
           }
         ],
         "fill_blank": [
           {
-            "text": "包含____的填空题目。多空时按顺序使用多个____",
-            "answer": "单空：原文原词/原短语；多空：完整参考答案",
-            "blanks": ["空1答案", "空2答案"],
-            "explanation": "帮助记忆的简短说明，只引用原文"
+            "text": "包含____的填空题目",
+            "answer": "完整参考答案",
+            "blanks": ["空1答案"],
+            "explanation": "帮助记忆的简短说明"
           }
         ],
         "short_answer": [
           {
-            "text": "根据原文，请完整复述……（问题指向原文的具体段落或表述）",
+            "text": "根据原文，请完整复述……",
             "answer": "原文相关内容的忠实复述",
-            "keywords": ["关键采分点1", "关键采分点2"]
+            "keywords": ["关键采分点"]
           }
         ]
       }
@@ -201,10 +130,12 @@ function parseSplitResult(aiObj) {
   return out;
 }
 
-function buildKPQuestionsPrompt(kpContent, kpTitle) {
-  const head = '请只为下面这一条知识点出题：knowledge_points 数组里只放这一条，不要拆分也不要合并，content 原样保留，id 用 "kp_001"。'
-    + (kpTitle ? '\n知识点主题：' + kpTitle : '');
-  return head + '\n\n' + kpContent;
+function buildKPQuestionsPrompt(kpContent, kpTitle, siblingTitles) {
+  const parts = ['请只为下面这一条知识点出题：knowledge_points 数组里只放这一条，不要拆分也不要合并，content 原样保留，id 用 "kp_001"。'];
+  if (kpTitle) parts.push('知识点主题：' + kpTitle);
+  const sib = (siblingTitles || []).filter(t => t && t !== kpTitle);
+  if (sib.length) parts.push('本资料的其他知识点主题（做干扰项时优先用这些真实概念）：' + sib.slice(0, 12).join('；'));
+  return parts.join('\n') + '\n\n' + kpContent;
 }
 
 // 模型偶尔不听话把一条又拆成几条：合并回一条，content 以程序传进去的原文为准
@@ -301,6 +232,28 @@ function describeApiError(status, bodyText, url) {
   return `API 请求失败 (${status})${msg ? '：' + msg : ''}${hint}\n请求地址：${url}`;
 }
 
+// ──────────────────────────────────────
+// 用量统计：让用户看清每次生成花了多少 token
+// 接口返回 usage 时用真实值；不返回时按字符数估算（中文约 1.6 字 / token）
+// ──────────────────────────────────────
+const AI_USAGE = { input: 0, output: 0, calls: 0 };
+
+function resetAIUsage() {
+  AI_USAGE.input = 0;
+  AI_USAGE.output = 0;
+  AI_USAGE.calls = 0;
+}
+
+function aiUsageText() {
+  if (!AI_USAGE.calls) return '';
+  const fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+  return `本次 ${AI_USAGE.calls} 次调用，输入约 ${fmt(AI_USAGE.input)}、输出约 ${fmt(AI_USAGE.output)} token`;
+}
+
+function _estTokens(s) {
+  return Math.ceil(String(s || '').length / 1.6);
+}
+
 // 底层：发起一次对话，返回拼好的正文与原始文本。优先流式，网关不支持时自动降级
 // opts.signal：AbortSignal，用于超时和「停止」
 async function streamChatCompletion(body, onChunk, opts) {
@@ -341,20 +294,31 @@ async function _streamChatCompletion(body, onChunk, opts) {
     throw new Error(describeApiError(resp.status, txt, url));
   }
 
+  AI_USAGE.calls++;
   const ctype = (resp.headers.get('content-type') || '').toLowerCase();
   if (ctype.indexOf('text/event-stream') === -1) {
     // 网关没按流式返回：可能是完整 JSON，也可能仍是一整段 SSE 文本
     const txt = await resp.text();
     let content = '';
     let finishReason = null;
+    let usedReal = false;
     try {
       const j = JSON.parse(txt);
       const c = j.choices && j.choices[0];
       content = (c && c.message && c.message.content) || (c && c.delta && c.delta.content) || '';
       finishReason = (c && c.finish_reason) || null;
+      if (j.usage) {
+        AI_USAGE.input += j.usage.prompt_tokens || 0;
+        AI_USAGE.output += j.usage.completion_tokens || 0;
+        usedReal = true;
+      }
     } catch (e) { /* 不是 JSON，下面按 SSE 再试 */ }
     if (!content) content = parseSSE(txt);
     if (!content) throw new Error('接口返回的内容无法解析：' + txt.slice(0, 200) + '\n请求地址：' + url);
+    if (!usedReal) {
+      AI_USAGE.input += _estTokens(JSON.stringify(body.messages || ''));
+      AI_USAGE.output += _estTokens(content);
+    }
     if (onChunk) onChunk(content);
     return { content: stripCodeFences(content), raw: content, streamed: false, finishReason: finishReason };
   }
@@ -365,6 +329,7 @@ async function _streamChatCompletion(body, onChunk, opts) {
   let buffer = '';
   let chunkCount = 0;
   let finishReason = null;
+  let gotUsage = false;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -385,6 +350,11 @@ async function _streamChatCompletion(body, onChunk, opts) {
         const c = json.choices && json.choices[0];
         const delta = (c && c.delta && c.delta.content) || '';
         if (c && c.finish_reason) finishReason = c.finish_reason;
+        if (json.usage) {
+          AI_USAGE.input += json.usage.prompt_tokens || 0;
+          AI_USAGE.output += json.usage.completion_tokens || 0;
+          gotUsage = true;
+        }
         fullContent += delta;
         chunkCount++;
         if (onChunk) onChunk(fullContent);
@@ -406,6 +376,10 @@ async function _streamChatCompletion(body, onChunk, opts) {
   }
 
   // Strip markdown code fences if present
+  if (!gotUsage) {
+    AI_USAGE.input += _estTokens(JSON.stringify(body.messages || ''));
+    AI_USAGE.output += _estTokens(fullContent);
+  }
   return { content: stripCodeFences(fullContent), raw: fullContent, streamed: chunkCount > 1, finishReason: finishReason };
 }
 
@@ -506,8 +480,8 @@ async function callSplitKnowledgePoints(userText, onChunk) {
 }
 
 // 阶段 2：只给一条知识点出题，复用原来的完整出题提示词
-async function callOneKPQuestions(kpContent, onChunk, images, kpTitle) {
-  return callDeepSeekAPI(buildKPQuestionsPrompt(kpContent, kpTitle), onChunk, images);
+async function callOneKPQuestions(kpContent, onChunk, images, kpTitle, siblingTitles) {
+  return callDeepSeekAPI(buildKPQuestionsPrompt(kpContent, kpTitle, siblingTitles), onChunk, images);
 }
 
 // ──────────────────────────────────────

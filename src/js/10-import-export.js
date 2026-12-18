@@ -290,7 +290,7 @@ async function aiGenerate() {
   // 有明确小节标题的文档按标题数估算考点；否则沿用段落粗略估计（约 3 段 1 个）
   const estimatedItems = estimateKnowledgePoints(text);
   const paraCount = text.split(/\n\n|\n/).filter(p => p.trim()).length;
-  const estimatedTokens = chunks.length * 2200 + Math.max(estimatedItems || 0, chunks.length) * 4500;
+  const estimatedTokens = chunks.length * 1200 + Math.max(estimatedItems || 0, chunks.length) * 2200;
 
   panel.style.display = 'none';
   summary.style.display = '';
@@ -433,6 +433,53 @@ function addQAStats(dst, src) {
   Object.keys(dst).forEach(k => { dst[k] += (src && src[k]) || 0; });
 }
 
+// 同时处理几条知识点：2 条并发够快，又不容易撞限流
+const GEN_CONCURRENCY = 2;
+
+// 生成一条知识点的题目；失败时只对半拆这一条重试，再不行记进 failed
+async function genOneKP(item, ki, total, imgs, label, depth, onChunk, onStage, siblingTitles) {
+  const out = { kps: [], stats: newQAStats(), failed: [], err: null };
+  if (onStage) onStage({ phase: 'kpStart', label, index: ki + 1, total, current: item.content, depth });
+  const subImgs = imgs.filter(im => item.content.includes('[图' + im.marker + ']'));
+  try {
+    const result = await callOneKPQuestions(item.content, onChunk, subImgs, item.title, siblingTitles);
+    const rawKPs = parseAIResult(result);
+    const one = mergeKPsToOne(rawKPs, item.content, item.tags);
+    const checked = validateAndRepair(one ? [one] : []);
+    if (!checked.kps || checked.kps.length === 0) {
+      const err = new Error('这一条知识点没有生成合格题目（可能输出被截断或格式不对）');
+      err.retryable = true;
+      throw err;
+    }
+    attachImagesToKPs(checked.kps, subImgs);
+    out.kps.push(...checked.kps);
+    addQAStats(out.stats, checked.stats);
+    if (onStage) onStage({ phase: 'kpDone', label, index: ki + 1, total, depth });
+    return out;
+  } catch (e) {
+    out.err = e;
+    const parts = (depth < 2 && (e.retryable || e.apiParseError || e.finishReason === 'length'))
+      ? splitChunkInHalf(item.content) : [];
+    if (parts.length === 2) {
+      toast(`⚠️ ${label} 的第 ${ki + 1} 条知识点出题异常，已拆成 2 小段重试`, 'info');
+      let recovered = false;
+      for (let pi = 0; pi < parts.length; pi++) {
+        const subImgs2 = imgs.filter(im => parts[pi].includes('[图' + im.marker + ']'));
+        try {
+          const r = await generateChunkWithFallback(parts[pi], subImgs2, `${label}-知识点${ki + 1}-${pi + 1}`, depth + 1, onChunk, onStage);
+          out.kps.push(...r.kps);
+          addQAStats(out.stats, r.stats);
+          if (r.failedParts) out.failed.push(...r.failedParts);
+          recovered = true;
+        } catch (e2) { /* 拆小也没成功，记进 failed */ }
+      }
+      if (recovered) return out;
+    }
+    out.failed.push({ label: `${label}·第${ki + 1}条知识点`, text: item.content });
+    return out;
+  }
+}
+
 // 生成一块：先单独拆知识点（小输出），再逐条知识点出题（小输出）。
 // 解析/截断错误时优先只拆当前知识点；仍不行再对半拆整块（最多 2 层）。
 async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk, onStage) {
@@ -463,46 +510,19 @@ async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk, onS
 
   const merged = { kps: [], stats: newQAStats(), failedParts: [] };
   let lastErr = null;
-  for (let ki = 0; ki < kpList.length; ki++) {
-    const item = kpList[ki];
-    if (onStage) onStage({ phase: 'kpStart', label, index: ki + 1, total: kpList.length, current: item.content, depth });
-    const subImgs = imgs.filter(im => item.content.includes('[图' + im.marker + ']'));
-    try {
-      const result = await callOneKPQuestions(item.content, onChunk, subImgs, item.title);
-      const rawKPs = parseAIResult(result);
-      const one = mergeKPsToOne(rawKPs, item.content, item.tags);
-      const checked = validateAndRepair(one ? [one] : []);
-      if (!checked.kps || checked.kps.length === 0) {
-        const err = new Error('这一条知识点没有生成合格题目（可能输出被截断或格式不对）');
-        err.retryable = true;
-        throw err;
-      }
-      attachImagesToKPs(checked.kps, subImgs);
-      merged.kps.push(...checked.kps);
-      addQAStats(merged.stats, checked.stats);
-      if (onStage) onStage({ phase: 'kpDone', label, index: ki + 1, total: kpList.length, depth });
-    } catch (e) {
-      lastErr = e;
-      let recovered = false;
-      const parts = (depth < 2 && (e.retryable || e.apiParseError || e.finishReason === 'length'))
-        ? splitChunkInHalf(item.content) : [];
-      if (parts.length === 2) {
-        toast(`⚠️ ${label} 的第 ${ki + 1} 条知识点出题异常，已拆成 2 小段重试`, 'info');
-        for (let pi = 0; pi < parts.length; pi++) {
-          const subImgs2 = imgs.filter(im => parts[pi].includes('[图' + im.marker + ']'));
-          try {
-            const r = await generateChunkWithFallback(parts[pi], subImgs2, `${label}-知识点${ki + 1}-${pi + 1}`, depth + 1, onChunk, onStage);
-            merged.kps.push(...r.kps);
-            addQAStats(merged.stats, r.stats);
-            if (r.failedParts) merged.failedParts.push(...r.failedParts);
-            recovered = true;
-          } catch (e2) { lastErr = e2; }
-        }
-      }
-      if (!recovered) {
-        merged.failedParts.push({ label: `${label}·第${ki + 1}条知识点`, text: item.content });
-      }
-    }
+  const total = kpList.length;
+  const siblingTitles = kpList.map(k => k.title).filter(Boolean);
+  for (let i = 0; i < total; i += GEN_CONCURRENCY) {
+    const group = kpList.slice(i, i + GEN_CONCURRENCY);
+    const results = await Promise.all(group.map((item, j) =>
+      genOneKP(item, i + j, total, imgs, label, depth, onChunk, onStage, siblingTitles)
+    ));
+    results.forEach(r => {
+      merged.kps.push(...r.kps);
+      addQAStats(merged.stats, r.stats);
+      merged.failedParts.push(...r.failed);
+      if (r.err) lastErr = r.err;
+    });
   }
   if (merged.kps.length) return merged;
   throw lastErr || new Error('AI 未能生成有效题目（可能输出被截断或格式不对）');
@@ -532,6 +552,7 @@ async function doGenerate(text) {
   summary.style.display = 'none';
   streamContent.textContent = '';
   streamOut.style.display = 'none';
+  resetAIUsage();
   document.getElementById('aiProgressFill').style.width = '0%';
   document.getElementById('aiProgressText').textContent = '连接 AI...';
   document.getElementById('aiProgressTitle').textContent = '🤖 AI 正在生成题目...';
@@ -676,7 +697,7 @@ async function doGenerate(text) {
     const qaLine = (qaTotals.choiceFixed || droppedTotal || qaTotals.kpDropped)
       ? `<div style="font-size:.75rem;color:#92400e;background:#fef3c7;border-radius:6px;padding:6px 10px;margin-top:6px;">🧪 质检：修正 ${qaTotals.choiceFixed} 道选择题答案，剔除 ${droppedTotal} 道不合格题目（选择 ${qaTotals.choiceDropped} / 填空 ${qaTotals.fillDropped} / 简答 ${qaTotals.shortDropped}）${qaTotals.kpDropped ? `，另有 ${qaTotals.kpDropped} 个知识点因无合格题目被跳过` : ''}</div>`
       : '';
-    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${trialMode ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（试跑：只生成了第 1 批${trialRemain > 0 ? `，剩余 ${trialRemain} 批未生成` : ''}）</span>` : isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 批：先拆知识点清单，再逐条出题）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span></div>${qaLine}<div class="ai-summary-cards">`;
+    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${trialMode ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（试跑：只生成了第 1 批${trialRemain > 0 ? `，剩余 ${trialRemain} 批未生成` : ''}）</span>` : isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 批：先拆知识点清单，再逐条出题）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span>${aiUsageText() ? `<br><span style="font-size:.75rem;color:var(--text-muted);">🧮 ${aiUsageText()}</span>` : ''}</div>${qaLine}<div class="ai-summary-cards">`;
     displayKPs.forEach(kp => {
       const cQ = kp.questions.choice?.length || 0;
       const fQ = kp.questions.fill_blank?.length || 0;

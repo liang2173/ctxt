@@ -21,10 +21,12 @@ function fn(file, name) {
 
 const levelRankLine = read('10-import-export.js').match(/const LEVEL_RANK = [^\n]+;/)[0];
 const splitPromptDecl = read('05-ai-generator.js').match(/const SPLIT_SYSTEM_PROMPT = `[\s\S]*?`;/)[0];
+const systemPromptDecl = read('05-ai-generator.js').match(/const SYSTEM_PROMPT = `[\s\S]*?`;/)[0];
 
 const src = [
   levelRankLine,
   splitPromptDecl,
+  systemPromptDecl,
   fn('01-utility.js', 'uid'),
   fn('08-study.js', 'normalizeFillText'),
   fn('08-study.js', 'levenshtein'),
@@ -2023,13 +2025,30 @@ test('拆分结果：兼容对象/数组、去掉空条、保留顺序、title �
   assert.equal(parseSplitResult({}).length, 0);
 });
 
-test('逐条出题提示词明确只处理一条，并带上知识点主题', () => {
+test('逐条出题提示词明确只处理一条，带上知识点主题与同门主题', () => {
   const p = buildKPQuestionsPrompt('狭义遥感的概念原文');
   assert.ok(p.includes('只放这一条'));
   assert.ok(p.includes('不要拆分也不要合并'));
   assert.ok(p.includes('狭义遥感的概念原文'));
   const p2 = buildKPQuestionsPrompt('原文', '知识点主题');
   assert.ok(p2.includes('知识点主题：知识点主题'));
+  const p3 = buildKPQuestionsPrompt('原文', 'A 主题', ['A 主题', 'B 主题', 'C 主题']);
+  assert.ok(p3.includes('本资料的其他知识点主题'));
+  assert.ok(p3.includes('B 主题'));
+  assert.ok(!p3.includes('A 主题；'), '自身主题不进干扰项清单');
+});
+
+test('出题提示词按要素数定题量、解析只给一句话，不再保留未使用的结构判断规则', () => {
+  const sp = vm.runInContext('SYSTEM_PROMPT', ctx);
+  assert.ok(sp.includes('按要素数，不按字数'));
+  assert.ok(sp.includes('单条最多 6 题'));
+  assert.ok(sp.includes('不凑数'));
+  assert.ok(sp.includes('跨学科'));
+  assert.ok(sp.includes('不逐项排除'));
+  assert.ok(sp.includes('其他知识点主题'));
+  assert.ok(!sp.includes('知识点边界识别'), '阶段一结构规则只服务整块出题，已不再使用');
+  assert.ok(!sp.includes('多概念知识点处理'));
+  assert.ok(sp.length < 2200, '提示词应比原版（3680 字）明显更短');
 });
 
 test('模型多拆了几条时合并回一条，content 以程序传入原文为准', () => {

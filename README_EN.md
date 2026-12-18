@@ -6,7 +6,8 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 
 ## ✨ Features
 
-- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / `.pdf` or paste text; chunks follow section/chapter headings (never splitting a section in half). For each chunk the model first reads the whole block, groups content into topic-level knowledge points (parallel items answering the same topic stay together, with a topic title and their source heading), then generates questions (choice/fill/short-answer) one topic at a time — avoiding both truncated long outputs and over-fragmented items. You can dry-run batch 1 first; truncated batches are auto-split and retried, and each successful batch is saved immediately
+- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / `.pdf` or paste text; chunks follow section/chapter headings (never splitting a section in half). For each chunk the model first reads the whole block, groups content into topic-level knowledge points (parallel items answering the same topic stay together, with a topic title and their source heading), then generates questions one topic at a time, two topics in parallel. Question count scales with the number of testable elements (one fact = 2 questions, four or more elements ≤ 6), explanations are a single source quote, and full option-by-option reasoning is left to the on-demand Deep Analysis
+- **💸 Cost Visibility** — The pre-check shows a token estimate, and each run reports "N calls, input/output tokens" so you can compare before and after tuning
 - **📈 Multi-Level Progression** — Choice → Fill-in-blank → Short-answer → Mastered; wrong short-answers auto-demote to choice level; mastered items auto-review after configurable interval
 - **🔪 Kill & Respawn** — "Kill" mastered items to hide them; auto-respawn after 48 hours for reinforcement
 - **📁 Multi-Project Support** — Independent question banks per subject, no cross-contamination
