@@ -20,9 +20,11 @@ function fn(file, name) {
 }
 
 const levelRankLine = read('10-import-export.js').match(/const LEVEL_RANK = [^\n]+;/)[0];
+const splitPromptDecl = read('05-ai-generator.js').match(/const SPLIT_SYSTEM_PROMPT = `[\s\S]*?`;/)[0];
 
 const src = [
   levelRankLine,
+  splitPromptDecl,
   fn('01-utility.js', 'uid'),
   fn('08-study.js', 'normalizeFillText'),
   fn('08-study.js', 'levenshtein'),
@@ -2035,6 +2037,17 @@ test('模型多拆了几条时合并回一条，content 以程序传入原文为
   assert.equal(m.questions.choice.length, 2);
   assert.equal(m.questions.fill_blank.length, 1);
   assert.equal(mergeKPsToOne([], '原文', []), null);
+});
+
+test('拆分提示词明确排除批注/页码/图注/记忆要点，并要求按结构覆盖不漏点', () => {
+  const sp = vm.runInContext('SPLIT_SYSTEM_PROMPT', ctx);
+  assert.ok(sp.includes('不是知识点'));
+  assert.ok(sp.includes('页码'));
+  assert.ok(sp.includes('图注'));
+  assert.ok(sp.includes('记忆要点'));
+  assert.ok(sp.includes('比较重要'));
+  assert.ok(sp.includes('不要漏点'));
+  assert.ok(sp.includes('逐字找到'));
 });
 
 test('30000 上限按有效字数：3万字正文夹带换行/空白/加粗标记仍通过', () => {
