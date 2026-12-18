@@ -265,12 +265,12 @@
   <!-- 标准题库 JSON 导入（不用 AI） -->
   <div class="import-section">
     <h3>📦 导入题库 JSON（AI Agent 出好的题库，推荐）</h3>
-    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;">让豆包、Codex 等 AI Agent 读你的资料（含课堂录音转写、带划记的 PDF/讲义、作业）后直接产出题库 JSON，用这里导入：不用填 API Key、可离线，答案和解析都来自你的资料。一份 JSON 变成一个练习组，可以整份重做模拟考试。</p>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;">让豆包、Codex 等 AI Agent 读你的资料（含课堂录音转写、带划记的 PDF/讲义、作业）后直接产出题库 JSON，用这里导入：不用填 API Key、可离线，答案和解析都来自你的资料。每道题带 <code>knowledge</code> 出处时，导入时按知识点拆开进「刷题」，走 选择→填空→简答 晋级；想整份原题反复刷、模拟考，可选「作为整份练习组导入」。</p>
     <details style="margin-bottom:10px;">
       <summary style="font-size:.82rem;cursor:pointer;color:var(--text-secondary);">支持的 JSON 格式（点开看）</summary>
       <div style="font-size:.8rem;color:var(--text-muted);line-height:1.7;margin-top:6px;">
         顶层是题目数组，或带 <code>questions</code> / <code>items</code> / <code>data</code> 字段。每道题：<br>
-        <code>no</code> 题号 · <code>type</code> 题型 · <code>score</code> 分值 · <code>body</code> 题干（字符串数组，图片写成 <code>{"img": 1}</code>）· <code>options</code> 选项 · <code>subquestions</code> 共用选项题的小题 · <code>answer</code> 答案 · <code>analysis</code> 解析 · <code>knowledge</code> 知识点<br>
+        <code>no</code> 题号 · <code>type</code> 题型 · <code>score</code> 分值 · <code>body</code> 题干（字符串数组，图片写成 <code>{"img": 1}</code>）· <code>options</code> 选项 · <code>subquestions</code> 共用选项题的小题 · <code>answer</code> 答案 · <code>analysis</code> 解析 · <code>knowledge</code> 知识点及出处（相同字符串归为一个知识点，建议同一考点配齐单选 / 填空 / 简答）<br>
         认得的题型：单选、多选、填空、共用选项、简答、名词解释、案例分析、组合题、资料题、计算题、完型填空（含每空带一组选项的题组式完型填空）。
       </div>
     </details>

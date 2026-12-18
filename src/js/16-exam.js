@@ -354,86 +354,120 @@ function parseQuestionJSON(text) {
   return { ok: true, total: list.length, items, unsupported, kinds };
 }
 
-// 内部统一格式 → 一个练习组（一份作业一个组，方便整份重做）
+// 一道内部统一格式的题 → 可放进 questions.choice / fill_blank / short_answer 的题目对象
 // bindImage(images) 由导入器提供：把 ["1","2"] 换成 [{id,name,marker}]
-function buildJSONKP(items, title, bindImage) {
-  const questions = { choice: [], fill_blank: [], short_answer: [] };
-  items.forEach((it, idx) => {
-    const base = {
-      id: uid(), type: '', text: it.text, explanation: it.explanation || '',
-      streak: 0, understandOnly: false,
-      order: idx,
-      num: it.no,
-      tries: 0, correct: 0, lastWrong: false, lastPartial: false,
-      score: it.score || 0,
-      originType: it.originType || '',
-      knowledge: it.knowledge || ''
-    };
-    if (it.needsAnswer) base.needsAnswer = true;
-    const imgs = bindImage ? bindImage(it.images || []) : null;
-    const allImgs = (imgs || []).slice();
-    // 自带 base64 的图：直接进图片库，一个 JSON 就够，不用再选图
-    (it.inlineImages || []).forEach((im, k) => {
-      const id = 'json:' + (title || 'inline') + ':inline' + (k + 1) + ':' + uid();
-      const nm = im.name || ('图' + (im.marker || k + 1));
-      imageBank[id] = { dataUrl: im.dataUrl, name: nm };
-      allImgs.push({ id, name: nm, marker: im.marker || (k + 1) });
-    });
-    if (allImgs.length) base.images = allImgs;
+function buildJSONQuestion(it, idx, title, bindImage) {
+  const base = {
+    id: uid(), type: '', text: it.text, explanation: it.explanation || '',
+    streak: 0, understandOnly: false,
+    order: idx,
+    num: it.no,
+    tries: 0, correct: 0, lastWrong: false, lastPartial: false,
+    score: it.score || 0,
+    originType: it.originType || '',
+    knowledge: it.knowledge || ''
+  };
+  if (it.needsAnswer) base.needsAnswer = true;
+  const imgs = bindImage ? bindImage(it.images || []) : null;
+  const allImgs = (imgs || []).slice();
+  // 自带 base64 的图：直接进图片库，一个 JSON 就够，不用再选图
+  (it.inlineImages || []).forEach((im, k) => {
+    const id = 'json:' + (title || 'inline') + ':inline' + (k + 1) + ':' + uid();
+    const nm = im.name || ('图' + (im.marker || k + 1));
+    imageBank[id] = { dataUrl: im.dataUrl, name: nm };
+    allImgs.push({ id, name: nm, marker: im.marker || (k + 1) });
+  });
+  if (allImgs.length) base.images = allImgs;
 
-    if (it.kind === 'single' || it.kind === 'multi') {
-      questions.choice.push(Object.assign({}, base, {
+  if (it.kind === 'single' || it.kind === 'multi') {
+    return {
+      type: 'choice',
+      q: Object.assign({}, base, {
         type: 'choice',
         options: it.options.slice(),
         answer: it.needsAnswer ? '' : it.answer,
         judge: false,
         multi: it.kind === 'multi'
-      }));
-    } else if (it.kind === 'shared') {
-      const q = Object.assign({}, base, {
-        type: 'choice',
-        options: it.options.slice(),
-        answer: '',
-        judge: false,
-        multi: false,
-        subs: it.subs.map(s => ({ subNo: s.subNo, text: s.text, answer: s.answer, explanation: '' }))
-      });
-      q.answer = it.needsAnswer ? '' : sharedAnswerString(q);
-      questions.choice.push(q);
-    } else if (it.kind === 'cloze' && it.subs && it.subs.length) {
-      // 题组式完型填空：整组算一道题，每空各有一组选项
-      const q = Object.assign({}, base, {
-        type: 'choice',
-        options: [],
-        answer: '',
-        judge: false,
-        multi: false,
-        subs: it.subs.map(s => ({
-          subNo: s.subNo, text: '', options: (s.options || []).slice(),
-          answer: s.answer, explanation: ''
-        }))
-      });
-      q.answer = it.needsAnswer ? '' : clozeAnswerString(q);
-      questions.choice.push(q);
-    } else if (it.kind === 'fill' || it.kind === 'cloze') {
-      questions.fill_blank.push(Object.assign({}, base, {
+      })
+    };
+  }
+  if (it.kind === 'shared') {
+    const q = Object.assign({}, base, {
+      type: 'choice',
+      options: it.options.slice(),
+      answer: '',
+      judge: false,
+      multi: false,
+      subs: it.subs.map(s => ({ subNo: s.subNo, text: s.text, answer: s.answer, explanation: '' }))
+    });
+    q.answer = it.needsAnswer ? '' : sharedAnswerString(q);
+    return { type: 'choice', q };
+  }
+  if (it.kind === 'cloze' && it.subs && it.subs.length) {
+    // 题组式完型填空：整组算一道题，每空各有一组选项
+    const q = Object.assign({}, base, {
+      type: 'choice',
+      options: [],
+      answer: '',
+      judge: false,
+      multi: false,
+      subs: it.subs.map(s => ({
+        subNo: s.subNo, text: '', options: (s.options || []).slice(),
+        answer: s.answer, explanation: ''
+      }))
+    });
+    q.answer = it.needsAnswer ? '' : clozeAnswerString(q);
+    return { type: 'choice', q };
+  }
+  if (it.kind === 'fill' || it.kind === 'cloze') {
+    return {
+      type: 'fill_blank',
+      q: Object.assign({}, base, {
         type: 'fill_blank',
         answer: it.needsAnswer ? '' : it.answer,
         blanks: (it.blanks && it.blanks.length) ? it.blanks.slice() : null
-      }));
-    } else {
-      const q = Object.assign({}, base, {
-        type: 'short_answer',
-        answer: it.needsAnswer ? '' : it.answer,
-        keywords: []
-      });
-      if (it.parts && it.parts.length) {
-        q.lead = it.lead || '';
-        q.parts = it.parts.map(p => ({ no: p.no, text: p.text }));
-        if (it.partsAnswers && it.partsAnswers.length === it.parts.length) q.partsAnswers = it.partsAnswers.slice();
-      }
-      questions.short_answer.push(q);
-    }
+      })
+    };
+  }
+  const q = Object.assign({}, base, {
+    type: 'short_answer',
+    answer: it.needsAnswer ? '' : it.answer,
+    keywords: []
+  });
+  if (it.parts && it.parts.length) {
+    q.lead = it.lead || '';
+    q.parts = it.parts.map(p => ({ no: p.no, text: p.text }));
+    if (it.partsAnswers && it.partsAnswers.length === it.parts.length) q.partsAnswers = it.partsAnswers.slice();
+  }
+  return { type: 'short_answer', q };
+}
+
+function jsonHasKnowledge(items) {
+  return (items || []).some(it => String((it && it.knowledge) || '').trim());
+}
+
+// 按 knowledge 分组，保留题目在原文件里首次出现的顺序
+function jsonKnowledgeGroups(items) {
+  const map = new Map();
+  (items || []).forEach((it, idx) => {
+    const knowledge = String((it && it.knowledge) || '').trim();
+    const key = knowledge || '__unlabeled__';
+    if (!map.has(key)) map.set(key, { knowledge, items: [] });
+    map.get(key).items.push({ it, idx });
+  });
+  return Array.from(map.values());
+}
+
+function jsonKnowledgeGroupCount(items) {
+  return jsonHasKnowledge(items) ? jsonKnowledgeGroups(items).length : 0;
+}
+
+// 内部统一格式 → 一个练习组（一份作业一个组，不晋级、不斩杀，方便整份重做/模拟考）
+function buildJSONKP(items, title, bindImage) {
+  const questions = { choice: [], fill_blank: [], short_answer: [] };
+  (items || []).forEach((it, idx) => {
+    const built = buildJSONQuestion(it, idx, title, bindImage);
+    questions[built.type].push(built.q);
   });
 
   const kp = {
@@ -461,6 +495,43 @@ function buildJSONKP(items, title, bindImage) {
   };
   kp.currentLevel = getLevelOrder(kp)[0] || 'choice';
   return kp;
+}
+
+// 带 knowledge 出处的知识点题库 → 按知识点拆成常规 KP，进入「刷题」走选择→填空→简答晋级
+function buildJSONKPs(items, title, bindImage) {
+  const out = [];
+  jsonKnowledgeGroups(items).forEach(group => {
+    const questions = { choice: [], fill_blank: [], short_answer: [] };
+    group.items.forEach(({ it, idx }) => {
+      const built = buildJSONQuestion(it, idx, title, bindImage);
+      questions[built.type].push(built.q);
+    });
+    const order = getLevelOrder({ questions });
+    if (!order.length) return;
+    out.push({
+      id: uid(),
+      content: group.knowledge || (title + ' · 未标注出处'),
+      tags: ['导入题库', 'JSON'],
+      source: title,
+      questions,
+      currentLevel: order[0],
+      _peakLevel: null,
+      streak: 0,
+      weight: 100,
+      hidden: false,
+      killedAt: null,
+      _wasCorrectBefore: false,
+      inWrongBook: false,
+      wrongCycles: 0,
+      masteredAt: null,
+      reviewInterval: DEFAULT_REVIEW_DAYS,
+      reviewEase: 1.8,
+      reviewPasses: 0,
+      imported: true,
+      examHistory: []
+    });
+  });
+  return out;
 }
 
 // ── 16.4 JSON 导入界面 ──
@@ -528,7 +599,7 @@ function agentPromptText() {
     '要求：',
     '1. 只依据我给的内容出题；资料里找不到答案就留空，绝不编答案；',
     '2. 先列一份简短的考点清单（考点、出处章节/页码/原文句或录音时间点、依据、建议题型）给我确认，听不清或没覆盖到的标“待核对”；我确认后再出题，我说“直接出”就跳过这步；',
-    '3. 每道题用 knowledge 字段标注出处，方便我对照原资料审校；',
+    '3. 每道题用 knowledge 字段标注出处，同一考点用完全相同的 knowledge 字符串，并尽量配齐 单选 / 填空 / 简答 三级题型（缺哪级就按已有题型出）；',
     '4. 最后输出一个合法 JSON（放在代码块里），并提醒我保存为 .json 后在「导入 → 导入题库 JSON」里选文件导入；',
     '5. 出完自己核对一遍：单选只有一个正确项、多选至少两个正确项、答案能对上选项原文、题型用词符合规范。',
     '',
@@ -580,9 +651,11 @@ function renderJsonPreview() {
         p.unsupported.map(u => `<div style="font-size:.78rem;color:var(--text-muted);">第 ${escapeHtml(u.no)} 题 · ${escapeHtml(u.type || '无题型')} · ${escapeHtml(u.reason)}</div>`).join('') +
         '</details>'
       : '';
+    const kGroups = jsonKnowledgeGroupCount(p.items);
     return `<div class="json-file-row">
       <div><strong>${escapeHtml(f.name)}</strong> · 识别 ${p.items.length}/${p.total} 题</div>
       <div style="font-size:.8rem;color:var(--text-secondary);">${escapeHtml(kinds || '—')}</div>
+      <div style="font-size:.8rem;color:var(--text-secondary);">${kGroups ? `按 knowledge 拆成 ${kGroups} 个知识点 → 刷题（选择→填空→简答晋级）` : '没有 knowledge 出处字段 → 整份作为练习组（不晋级）'}</div>
       ${needAns ? `<div style="font-size:.8rem;color:var(--warning);">待补答案 ${needAns} 题（导入后可在题库里补）</div>` : ''}
       ${missImg ? `<div style="font-size:.8rem;color:var(--warning);">有 ${missImg} 张图没找到对应图片文件（题干里会缺图）</div>` : ''}
       ${unsup}
@@ -590,17 +663,26 @@ function renderJsonPreview() {
   }).join('');
 
   const total = files.reduce((s, f) => s + (f.parsed.ok ? f.parsed.items.length : 0), 0);
+  const studyFiles = files.filter(f => f.parsed.ok && jsonHasKnowledge(f.parsed.items));
+  const studyGroups = studyFiles.reduce((s, f) => s + jsonKnowledgeGroupCount(f.parsed.items), 0);
+  const studyTotal = studyFiles.reduce((s, f) => s + f.parsed.items.length, 0);
+  const importBtns = studyGroups > 0
+    ? `<button class="btn btn-primary" onclick="importJsonToBank('study')">按知识点导入刷题（${studyGroups} 个知识点 · ${studyTotal} 题 · 三级晋级）</button>
+       <button class="btn btn-ghost" onclick="importJsonToBank('drill')" title="不拆知识点、不晋级，整份原题反复刷和模拟考试">作为整份练习组导入（不晋级）</button>`
+    : `<button class="btn btn-primary" onclick="importJsonToBank('drill')">导入为练习组（共 ${total} 题）</button>`;
   box.innerHTML = rows + `<div style="margin-top:10px;">
-    <button class="btn btn-primary" onclick="importJsonToBank()">导入为练习组（共 ${total} 题）</button>
+    ${importBtns}
     <button class="btn btn-ghost" onclick="jsonReset()">清空</button>
   </div>`;
 }
 
-function importJsonToBank() {
+function importJsonToBank(mode) {
   const files = _jsonState.files.filter(f => f.parsed.ok && f.parsed.items.length);
   if (!files.length) { toast('没有可导入的题目', 'error'); return; }
   const p = proj();
-  const newKPs = [];
+  const forceDrill = mode === 'drill';
+  const studyKPs = [];
+  const drillKPs = [];
   files.forEach(f => {
     const bindImage = nums => {
       const out = [];
@@ -614,16 +696,38 @@ function importJsonToBank() {
       });
       return out;
     };
-    newKPs.push(buildJSONKP(f.parsed.items, f.base, bindImage));
+    if (!forceDrill && jsonHasKnowledge(f.parsed.items)) {
+      buildJSONKPs(f.parsed.items, f.base, bindImage).forEach(kp => studyKPs.push(kp));
+    } else {
+      drillKPs.push(buildJSONKP(f.parsed.items, f.base, bindImage));
+    }
   });
   saveImageBank();
-  newKPs.forEach(kp => p.kps.push(kp));
+  const hadRegular = p.kps.some(k => !k.drill);
+  if (studyKPs.length) {
+    assignBatches(studyKPs);
+    studyKPs.forEach(kp => p.kps.push(kp));
+    if (!hadRegular) p.activeBatch = studyKPs[0].batch || 1;
+  }
+  drillKPs.forEach(kp => p.kps.push(kp));
   saveData(data);
-  const n = newKPs.reduce((s, k) => s + drillAllQuestions(k).length, 0);
-  toast(`已导入 ${newKPs.length} 个练习组、共 ${n} 题`, 'success');
+  const parts = [];
+  if (studyKPs.length) {
+    const n = studyKPs.reduce((s, kp) => s + (kp.questions.choice?.length || 0) + (kp.questions.fill_blank?.length || 0) + (kp.questions.short_answer?.length || 0), 0);
+    parts.push(`已按知识点导入 ${studyKPs.length} 个知识点（${n} 题）到刷题`);
+  }
+  if (drillKPs.length) {
+    const n = drillKPs.reduce((s, k) => s + drillAllQuestions(k).length, 0);
+    parts.push(`已导入 ${drillKPs.length} 个练习组（${n} 题）`);
+  }
+  toast(parts.join('；'), 'success');
   jsonReset();
   renderBank();
   renderDrillList();
+  if (studyKPs.length) {
+    if (typeof updateBatchSelect === 'function') updateBatchSelect();
+    if (typeof renderStudy === 'function') renderStudy();
+  }
 }
 
 // ── 16.5 模拟考试会话 ──

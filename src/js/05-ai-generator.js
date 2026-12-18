@@ -549,9 +549,9 @@ function _repairStringEscaping(text) {
   return out;
 }
 
-// Assign batch numbers to newly imported KPs
+// Assign batch numbers to newly imported regular KPs (drill groups don't join the batch progression)
 function assignBatches(newKPs) {
-  const existing = proj().kps.length;
+  const existing = proj().kps.filter(k => !k.drill).length;
   const size = batchSize();
   newKPs.forEach((kp, i) => {
     kp.batch = Math.floor((existing + i) / size) + 1;

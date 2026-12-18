@@ -122,6 +122,12 @@ const src = [
   fn('16-exam.js', 'parseBlanksFromAnswer'),
   fn('16-exam.js', 'normalizeQuestionItem'),
   fn('16-exam.js', 'parseQuestionJSON'),
+  fn('16-exam.js', 'buildJSONQuestion'),
+  fn('16-exam.js', 'jsonHasKnowledge'),
+  fn('16-exam.js', 'jsonKnowledgeGroups'),
+  fn('16-exam.js', 'jsonKnowledgeGroupCount'),
+  fn('16-exam.js', 'buildJSONKP'),
+  fn('16-exam.js', 'buildJSONKPs'),
   fn('16-exam.js', 'agentPromptText'),
   fn('16-exam.js', 'examFullScore'),
   fn('16-exam.js', 'examScoreQuestion'),
@@ -142,7 +148,7 @@ const src = [
   fn('18-paper.js', 'paperPrintHtml'),
 ].join('\n');
 
-const ctx = vm.createContext({ console, Date, Math, String, Array, Set, Object, Map, JSON, settings: {} });
+const ctx = vm.createContext({ console, Date, Math, String, Array, Set, Object, Map, JSON, settings: {}, imageBank: {} });
 vm.runInContext(src, ctx);
 
 const {
@@ -163,6 +169,7 @@ const {
   backupFileName,
   isClozeGroup, clozeSubAnswerIdx, gradeClozeGroup, clozeAnswerString,
   jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, agentPromptText, examFullScore, examScoreQuestion,
+  buildJSONQuestion, jsonHasKnowledge, jsonKnowledgeGroups, jsonKnowledgeGroupCount, buildJSONKP, buildJSONKPs,
   examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice,
   paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView,
   paperPrintHtml
@@ -1699,6 +1706,51 @@ test('备份文件名：路径非法字符替换、空项目名兜底', () => {
   const d = new Date(2026, 0, 2, 3, 4);
   assert.equal(backupFileName('a/b:c d', d), 'AI智记题库备份_a_b_c_d_20260102-0304.json');
   assert.equal(backupFileName('', d), 'AI智记题库备份_未命名项目_20260102-0304.json');
+});
+
+test('带 knowledge 出处的 JSON 按知识点拆成常规 KP，走选择→填空→简答晋级', () => {
+  const raw = [
+    { no: 1, type: '单选', body: ['甲的定义是？'], options: ['A', 'B', 'C', 'D'], answer: 'A', knowledge: '第1章·（一）甲' },
+    { no: 2, type: '填空', body: ['甲是____。'], answer: 'A', knowledge: '第1章·（一）甲' },
+    { no: 3, type: '简答', body: ['简述甲。'], answer: '甲的定义', knowledge: '第1章·（一）甲' },
+    { no: 4, type: '单选', body: ['乙属于？'], options: ['甲', '乙'], answer: '乙', knowledge: '第1章·（二）乙' }
+  ];
+  const parsed = parseQuestionJSON(JSON.stringify(raw));
+  assert.equal(parsed.ok, true);
+  assert.equal(jsonHasKnowledge(parsed.items), true);
+  assert.equal(jsonKnowledgeGroupCount(parsed.items), 2);
+  const kps = buildJSONKPs(parsed.items, '第1章样题', null);
+  assert.equal(kps.length, 2);
+  assert.equal(kps[0].content, '第1章·（一）甲');
+  assert.equal(kps[0].drill, undefined);
+  assert.equal(kps[0].currentLevel, 'choice');
+  assert.deepEqual(Array.from(getLevelOrder(kps[0])), ['choice', 'fill_blank', 'short_answer']);
+  assert.equal(kps[0].questions.choice.length, 1);
+  assert.equal(kps[0].questions.fill_blank.length, 1);
+  assert.equal(kps[0].questions.short_answer.length, 1);
+  assert.deepEqual(Array.from(getLevelOrder(kps[1])), ['choice']);
+});
+
+test('缺哪一级就跳过哪一级，不会卡死', () => {
+  const parsed = parseQuestionJSON(JSON.stringify([
+    { no: 1, type: '简答', body: ['简述乙。'], answer: '乙的答案', knowledge: '第1章·（二）乙' }
+  ]));
+  const kps = buildJSONKPs(parsed.items, '第1章样题', null);
+  assert.equal(kps.length, 1);
+  assert.equal(kps[0].currentLevel, 'short_answer');
+  assert.deepEqual(Array.from(getLevelOrder(kps[0])), ['short_answer']);
+});
+
+test('没有 knowledge 的整卷 JSON 仍作为练习组（不晋级、不斩杀）', () => {
+  const parsed = parseQuestionJSON(JSON.stringify([
+    { no: 1, type: '单选', body: ['整卷题'], options: ['甲', '乙'], answer: '乙' }
+  ]));
+  assert.equal(jsonHasKnowledge(parsed.items), false);
+  assert.equal(jsonKnowledgeGroupCount(parsed.items), 0);
+  const kp = buildJSONKP(parsed.items, '期末卷', null);
+  assert.equal(kp.drill, true);
+  assert.equal(kp.content, '期末卷（练习组）');
+  assert.equal(kp.questions.choice.length, 1);
 });
 
 console.log('\n[18] 深度解析缓存');
