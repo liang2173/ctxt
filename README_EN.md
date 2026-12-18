@@ -22,7 +22,7 @@ An AI-powered memory reinforcement tool built on cognitive science. Upload your 
 - **📱 Mobile Ready** — Verified at 390px width with no horizontal overflow; buttons no longer squeeze and the exam header stays on one line
 - **🎯 Question-Bank Practice** — Repeated drill over an imported bank: resume where you left off; wrong answers are re-inserted mid-queue; progress counts distinct questions only, retries don't take a slot; single- and multi-choice options are reshuffled every time a question opens, so you can't ride on position memory
 - **🔍 Per-Question Deep Analysis & Follow-Up** — On-demand AI call after answering: first checks whether the stem, options and answer are self-consistent, then explains the concept, option-by-option, common traps and a one-line memory hook; the analysis is cached locally and not regenerated on revisit; follow-up chat is stored separately and survives analysis regeneration
-- **🎲 Random Paper** — Build a paper from several practice groups: fixed question count or per-type quotas, weighting for untried and wrong answers, optional one-question-per-topic guarantee, shuffled questions and options, optional countdown with auto-submit; the last 20 papers are kept and can be retried whole or wrong-only
+- **🎲 Random Paper** — Build a paper from several practice groups: fixed question count or per-type quotas, weighting for untried and wrong answers, optional one-question-per-topic guarantee, shuffled questions and options, optional countdown with auto-submit; the last 20 papers are kept and can be retried whole or wrong-only; one-click printing of an A4 blank paper or a version with answers (also saveable as PDF)
 
 ## 🚀 Quick Start
 
@@ -83,6 +83,7 @@ Three methods:
 5. Duration 0 means no limit; any other number runs a countdown that auto-submits
 6. After submitting, only correctness and attempt counts are recorded — progression is untouched; the paper is saved under "🗂 Papers" and can be retried whole or wrong-only
 7. At most 20 papers are kept; deleting one does not touch the question bank
+8. Both the answering page and the result page offer "🖨 Print blank paper" and "🖨 Print with answers": the paper is laid out for A4 using the current question order and shuffled options, ready to print or save as PDF from the browser dialog; the answer version starts a new page with reference answers and explanations
 
 ### Deep Analysis & Follow-Up
 

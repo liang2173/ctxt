@@ -134,6 +134,7 @@ const src = [
   fn('18-paper.js', 'paperShuffleArr'),
   fn('18-paper.js', 'paperPick'),
   fn('18-paper.js', 'paperShuffleView'),
+  fn('18-paper.js', 'paperPrintHtml'),
 ].join('\n');
 
 const ctx = vm.createContext({ console, Date, Math, String, Array, Set, Object, Map, JSON, settings: {} });
@@ -158,7 +159,8 @@ const {
   isClozeGroup, clozeSubAnswerIdx, gradeClozeGroup, clozeAnswerString,
   jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, examFullScore, examScoreQuestion,
   examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice,
-  paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView
+  paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView,
+  paperPrintHtml
 } = ctx;
 
 let passed = 0;
@@ -1834,6 +1836,52 @@ test('练习：题组和判断题不打乱，填空原样返回', () => {
   assert.equal(drillViewOf({ q: judge }), judge);
   const fill = { type: 'fill_blank', answer: '答案' };
   assert.equal(drillViewOf({ q: fill }), fill);
+});
+
+console.log('\n[21] 随机卷打印版');
+
+function printItems() {
+  return [
+    { type: 'choice', q: { id: 'x1', type: 'choice', text: '题干一', options: ['甲', '乙', '丙'], answer: 'A' }, view: null, kpId: 'k1' },
+    { type: 'fill_blank', q: { id: 'x2', type: 'fill_blank', text: '填空题干', answer: '标准答案' }, view: null, kpId: 'k1' },
+    { type: 'short_answer', q: { id: 'x3', type: 'short_answer', text: '简答题干', answer: '要点一；要点二' }, view: null, kpId: 'k1' }
+  ];
+}
+
+test('打印空白卷：有题干、选项与作答线，没有答案页', () => {
+  const html = paperPrintHtml(printItems(), { title: '测试卷', kps: [], answers: false });
+  assert.ok(html.includes('题干一') && html.includes('填空题干') && html.includes('简答题干'));
+  assert.ok(html.includes('>A．</span>甲'), '选项字母要印出来');
+  assert.ok(html.includes('（简答题）'));
+  assert.ok(html.includes('pq-lines'), '简答题要留作答横线');
+  assert.ok(!html.includes('参考答案与解析'), '空白卷不能带答案页');
+  assert.ok(!html.includes('标准答案') && !html.includes('要点一'), '空白卷不能漏出答案');
+  assert.ok(html.includes('共 3 题 · 满分 8 分'), '总分按题型默认分相加（1+2+5）');
+});
+
+test('打印答案版：另起一页附参考答案与解析', () => {
+  const html = paperPrintHtml(printItems(), { title: '测试卷', kps: [], answers: true });
+  assert.ok(html.includes('参考答案与解析'));
+  assert.ok(html.includes('break-before: page'), '答案要另起一页');
+  assert.ok(html.includes('1．</b>A．甲'));
+  assert.ok(html.includes('标准答案'));
+  assert.ok(html.includes('要点一；要点二'));
+});
+
+test('打印按乱序后的卷面走：选项顺序与答案字母和屏幕上一致', () => {
+  const q = { id: 's1', type: 'choice', text: '乱序题', options: ['甲', '乙', '丙', '丁'], answer: '乙' };
+  const view = { id: 's1', type: 'choice', text: '乱序题', options: ['丙', '甲', '丁', '乙'], answer: '乙' };
+  const html = paperPrintHtml([{ type: 'choice', q, view, kpId: 'k' }], { answers: true });
+  const order = view.options.map(o => html.indexOf('</span>' + o + '</div>'));
+  assert.ok(order.every(i => i > 0));
+  assert.ok(order[0] < order[1] && order[1] < order[2] && order[2] < order[3], '选项要按卷面顺序排');
+  assert.ok(html.includes('1．</b>D．乙'), '答案字母要落在乱序后的位置上');
+});
+
+test('打印时题干里的 HTML 被转义', () => {
+  const html = paperPrintHtml([{ type: 'choice', q: { id: 'e1', type: 'choice', text: '<b>粗体</b>', options: ['甲', '乙'], answer: '甲' }, view: null, kpId: 'k' }], {});
+  assert.ok(html.includes('&lt;b&gt;粗体&lt;/b&gt;'));
+  assert.ok(!html.includes('<b>粗体</b>'));
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);

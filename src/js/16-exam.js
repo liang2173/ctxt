@@ -833,7 +833,10 @@ function renderExamQuestion() {
         <strong class="exam-kp-name">${headName}</strong><span class="exam-kp-sep"> · </span>第 ${st.idx + 1}/${st.list.length} 题<span class="exam-answered"> · 已答 ${answered}/${st.list.length}</span>
         · ⏱ <span id="examTimer">${examTimerText()}</span>
       </div>
-      <button class="btn btn-sm btn-ghost" onclick="exitExam()">退出（不交卷）</button>
+      <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+        ${st.paper ? `<button class="btn btn-sm btn-ghost" onclick="paperPrintWindow(false)" title="按这份卷子的题序和选项顺序打印空白卷，可用纸笔作答">🖨 打印空白卷</button>` : ''}
+        <button class="btn btn-sm btn-ghost" onclick="exitExam()">退出（不交卷）</button>
+      </span>
     </div>`;
 
   document.getElementById('examBody').innerHTML = questionBodyHtml(view, { ns: 'exam', mode: 'exam', kp });
@@ -1146,6 +1149,8 @@ function renderExamResult() {
         : `<button class="btn btn-primary" onclick="startExam('${kp.id}')">🔁 再做一遍</button>
            <button class="btn btn-ghost" onclick="exitExam()">返回列表</button>
            <button class="btn btn-ghost" onclick="startDrill('${kp.id}','weak')">🎯 去练没全对的</button>`}
+      <button class="btn btn-ghost" onclick="paperPrintWindow(false)" title="按这份卷子的题序和选项顺序打印空白卷">🖨 打印空白卷</button>
+      <button class="btn btn-ghost" onclick="paperPrintWindow(true)" title="卷子后面另起一页附参考答案与解析">🖨 打印答案版</button>
     </div>
     <h4 style="margin:6px 0;">逐题解析</h4>
     ${rowsHtml}
