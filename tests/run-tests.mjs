@@ -2039,18 +2039,20 @@ test('模型多拆了几条时合并回一条，content 以程序传入原文为
   assert.equal(mergeKPsToOne([], '原文', []), null);
 });
 
-test('拆分提示词明确排除批注/页码/图注/记忆要点，规定粒度并防止拆碎与丢上下文', () => {
+test('拆分提示词要求先板块后归组，排除批注/页码/图注/记忆要点并防止拆碎与丢上下文', () => {
   const sp = vm.runInContext('SPLIT_SYSTEM_PROMPT', ctx);
   assert.ok(sp.includes('不是知识点'));
   assert.ok(sp.includes('页码'));
   assert.ok(sp.includes('图注'));
   assert.ok(sp.includes('记忆要点'));
   assert.ok(sp.includes('比较重要'));
-  assert.ok(sp.includes('不漏主题'));
-  assert.ok(sp.includes('逐字找到'));
-  assert.ok(sp.includes('拆分粒度'));
+  assert.ok(sp.includes('先板块，再知识点'));
+  assert.ok(sp.includes('整体阅读、划分板块'));
+  assert.ok(sp.includes('板块内判断归属'));
   assert.ok(sp.includes('不要拆成 4 条'));
   assert.ok(sp.includes('带上所属小标题'));
+  assert.ok(sp.includes('不漏板块'));
+  assert.ok(sp.includes('逐字找到'));
 });
 
 test('30000 上限按有效字数：3万字正文夹带换行/空白/加粗标记仍通过', () => {
