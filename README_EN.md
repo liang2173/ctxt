@@ -2,11 +2,11 @@
 
 An AI-powered memory reinforcement tool built on cognitive science. Upload your study notes, let AI generate multi-level quiz questions, and let the spaced-repetition algorithm handle your review schedule.
 
-> 🤖 **Hand the repo link to any AI agent**: Doubao, Codex, Claude and others will read [AGENTS.md](./AGENTS.md) and turn your lecture notes, homework or past papers into a standard question-bank JSON that imports directly — no API key needed. Live app: https://liang2173.github.io/ctxt/
+> 🤖 **Hand the repo link to any AI agent**: Doubao, Codex, Claude and others will read [SKILL.md](./SKILL.md) and [AGENTS.md](./AGENTS.md), then turn your lecture recordings/transcripts, annotated PDF textbook pages, notes, homework or past papers into a source-anchored topic list and a standard question-bank JSON that imports directly — no API key needed. Live app: https://liang2173.github.io/ctxt/
 
 ## ✨ Features
 
-- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / text paste; the AI model automatically extracts knowledge points and intelligently assigns question types (choice/fill/short-answer) based on content type (definition/feature/process/background)
+- **🤖 AI Question Generation** — Upload `.docx` / `.txt` / `.pdf` or paste text; chunks follow section/chapter headings (never splitting a section in half), and the AI model assigns question types (choice/fill/short-answer) based on content type. You can dry-run batch 1 first; truncated batches are auto-split and retried, and each successful batch is saved immediately
 - **📈 Multi-Level Progression** — Choice → Fill-in-blank → Short-answer → Mastered; wrong short-answers auto-demote to choice level; mastered items auto-review after configurable interval
 - **🔪 Kill & Respawn** — "Kill" mastered items to hide them; auto-respawn after 48 hours for reinforcement
 - **📁 Multi-Project Support** — Independent question banks per subject, no cross-contamination
@@ -107,9 +107,9 @@ Question structures exported from Chaoxing-style platforms can be converted into
 
 If you would rather not enter an API key in the app, any AI agent can do it for you:
 
-1. In the "Import Standard Question Bank JSON" block on the Import page, click "📋 Copy AI question-writing prompt" and send it to Doubao, Codex, Claude or another agent together with your notes / homework / past papers; or simply hand the repo link https://github.com/liang2173/ctxt to the agent — it will read [AGENTS.md](./AGENTS.md) at the repo root
-2. The agent first drafts a topic list (with sources and evidence) for you to trim, then outputs the standard JSON
-3. Save that JSON as a `.json` file and pick it in "Import Standard Question Bank JSON"; the full field spec and per-type examples live in [AGENTS.md](./AGENTS.md)
+1. In the "Import Question Bank JSON" block on the Import page, click "📋 Copy AI question-writing prompt" and send it to Doubao, Codex, Claude or another agent together with your materials (lecture recordings/transcripts, annotated PDF textbook pages, notes, homework, past papers); or simply hand the repo link https://github.com/liang2173/ctxt to the agent — it will read [SKILL.md](./SKILL.md) and [AGENTS.md](./AGENTS.md) at the repo root
+2. The agent first drafts a source-anchored topic list (chapter/page/quote or recording timestamp, evidence, suggested question types) with uncertain items marked "to be checked", for you to trim before writing questions
+3. Save that JSON as a `.json` file and pick it in "Import Question Bank JSON"; the full field spec and per-type examples live in [AGENTS.md](./AGENTS.md)
 
 ### Supported AI Platforms
 

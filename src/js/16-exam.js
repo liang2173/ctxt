@@ -519,16 +519,18 @@ function jsonImageKey(fileBase, n) {
 // 给 AI Agent 的出题提示词：没有 API Key 时，把它连同资料发给任意 Agent，按仓库里的 AGENTS.md 规范出 JSON
 function agentPromptText() {
   return [
-    '请先读这个项目给 AI Agent 的说明（完整的 JSON 字段规范和示例在里面）：',
-    'https://raw.githubusercontent.com/liang2173/ctxt/master/AGENTS.md',
+    '请先读这两份项目说明（工作流程和完整 JSON 字段规范）：',
+    'SKILL.md：https://raw.githubusercontent.com/liang2173/ctxt/master/SKILL.md',
+    'AGENTS.md：https://raw.githubusercontent.com/liang2173/ctxt/master/AGENTS.md',
     '（仓库主页 https://github.com/liang2173/ctxt ，在线使用 https://liang2173.github.io/ctxt/ ）',
     '',
-    '我是这个刷题应用的用户。请按 AGENTS.md 里「任务 A：把用户的资料出成题库 JSON」的规范，把我接下来发给你的资料（讲义、课件、作业、思考题、往年题或截图）整理成可以直接导入的标准题库 JSON。',
+    '我是这个刷题应用的用户。请按 SKILL.md / AGENTS.md 里「把用户的资料出成题库 JSON」的规范，把我接下来发给你的资料（课堂录音/转写稿、带划记批注的 PDF 教材、讲义、课件、作业、思考题、往年题或截图）整理成可以直接导入的标准题库 JSON。',
     '要求：',
     '1. 只依据我给的内容出题；资料里找不到答案就留空，绝不编答案；',
-    '2. 先列一份简短的考点清单（考点、来源、依据、建议题型）给我确认，我确认后再出题；我说“直接出”就跳过这步；',
-    '3. 最后输出一个合法 JSON（放在代码块里），并提醒我保存为 .json 后在「导入 → 导入标准题库 JSON」里选文件导入；',
-    '4. 出完自己核对一遍：单选只有一个正确项、多选至少两个正确项、答案能对上选项原文、题型用词符合规范。',
+    '2. 先列一份简短的考点清单（考点、出处章节/页码/原文句或录音时间点、依据、建议题型）给我确认，听不清或没覆盖到的标“待核对”；我确认后再出题，我说“直接出”就跳过这步；',
+    '3. 每道题用 knowledge 字段标注出处，方便我对照原资料审校；',
+    '4. 最后输出一个合法 JSON（放在代码块里），并提醒我保存为 .json 后在「导入 → 导入题库 JSON」里选文件导入；',
+    '5. 出完自己核对一遍：单选只有一个正确项、多选至少两个正确项、答案能对上选项原文、题型用词符合规范。',
     '',
     '我的资料如下：'
   ].join('\n');

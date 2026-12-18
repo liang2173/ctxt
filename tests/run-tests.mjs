@@ -33,6 +33,8 @@ const src = [
   fn('10-import-export.js', 'splitIntoChunks'),
   fn('10-import-export.js', 'mergeProgressItem'),
   fn('10-import-export.js', 'countEffectiveChars'),
+  fn('10-import-export.js', 'estimateKnowledgePoints'),
+  fn('10-import-export.js', 'splitChunkInHalf'),
   read('13-extract.js').match(/const EXTRACT_QSTART_RE = [^\n]+;/)[0],
   read('13-extract.js').match(/const EXTRACT_LINE_DECOR_RE = [^\n]+;/)[0],
   read('13-extract.js').match(/const EXTRACT_QHEAD_RE = [^\n]+;/)[0],
@@ -84,6 +86,7 @@ const src = [
   fn('05-ai-generator.js', 'parseSSE'),
   fn('05-ai-generator.js', 'describeApiError'),
   fn('05-ai-generator.js', '_repairStringEscaping'),
+  fn('05-ai-generator.js', '_salvageTopObjects'),
   fn('05-ai-generator.js', '_salvageQuestionObjects'),
   fn('05-ai-generator.js', 'safeParseJSON'),
   fn('01-utility.js', 'isMultiQuestion'),
@@ -144,7 +147,7 @@ vm.runInContext(src, ctx);
 
 const {
   normalizeFillText, levenshtein, checkFillAnswer, normOptionText,
-  validateAndRepair, splitIntoChunks, mergeProgressItem, countEffectiveChars,
+  validateAndRepair, splitIntoChunks, mergeProgressItem, countEffectiveChars, estimateKnowledgePoints, splitChunkInHalf,
   normalizeForMatch, splitForExtract, countQuestionNumbers,
   findSourceSnippet, verifyExtracted, parseExtractResult,
   answerableQs, isPendingKP, getLevelOrder, buildExtractedKP,
@@ -242,6 +245,33 @@ test('长文本切成多片且不超上限', () => {
   assert.ok(chunks.length > 1, '应该切成多片');
   assert.ok(chunks.every(c => c.length <= 3000), '每片不应超过 3000 字');
   assert.ok(chunks.join('\n').includes('第40段'), '最后一段内容不应丢失');
+});
+test('有章节/小节标题的文档按整节切块，不把一节切成两半', () => {
+  const secs = Array.from({ length: 8 }, (_, i) =>
+    `（${'一二三四五六七八'[i]}）第${i + 1}节标题\n` + ('正文内容'.repeat(110)));
+  const text = ['第1章 概述', ...secs].join('\n\n');
+  const chunks = splitIntoChunks(text);
+  assert.ok(chunks.length >= 2, '应该切成多块');
+  assert.equal(estimateKnowledgePoints(text), 8, '考点数按小节标题估算');
+  chunks.forEach(c => {
+    const heads = [...c.matchAll(/（[一二三四五六七八]）第\d+节标题/g)].map(m => m[0]);
+    heads.forEach(h => {
+      const idx = c.indexOf(h);
+      const after = c.slice(idx + h.length).trim();
+      assert.ok(after.length > 50, `小节标题「${h}」不应和它的正文被拆到两块`);
+    });
+  });
+});
+test('过长分块按段落对半拆，单句也有兜底', () => {
+  const chunk = Array.from({ length: 10 }, (_, i) => `第${i + 1}段：` + '甲'.repeat(80)).join('\n\n');
+  const parts = splitChunkInHalf(chunk);
+  assert.equal(parts.length, 2);
+  assert.ok(parts[0].length + parts[1].length < chunk.length + 4);
+  assert.ok(parts[0].includes('第1段') && parts[1].includes('第10段'));
+  const onePara = '这是一个很长的句子。'.repeat(30);
+  const p2 = splitChunkInHalf(onePara);
+  assert.equal(p2.length, 2, '单段长文按句子拆');
+  assert.equal(splitChunkInHalf('太短').length, 0);
 });
 
 console.log('\n[4] 进度合并');
@@ -797,6 +827,14 @@ test('正常 JSON 不受影响', () => {
   const ok = safeParseJSON('{"questions":[{"text":"甲"}],"skipped":[]}', '');
   assert.equal(ok.questions.length, 1);
   assert.equal(ok._salvaged, undefined);
+});
+
+test('知识点生成器输出被截断时，已写完的 knowledge_points 要抢救出来', () => {
+  const truncated = '{"knowledge_points":[{"id":"kp_001","content":"甲知识点","questions":{"choice":[{"text":"甲题","options":["A","B"],"answer":"A"}],"fill_blank":[],"short_answer":[]}},{"id":"kp_002","content":"乙知识点","questions":{"choice":[],"fill_blank":[],"short_answer":[]}},{"id":"kp_003","content":"写到一半的';
+  const r = safeParseJSON(truncated, truncated);
+  assert.ok(r && r._salvaged, '应该走抢救分支');
+  assert.equal(r.knowledge_points.length, 2);
+  assert.equal(r.knowledge_points[1].content, '乙知识点');
 });
 
 test('多选题答案 ABC 映射成选项原文，不再被判成"对不上选项"', () => {
@@ -1888,13 +1926,15 @@ test('打印时题干里的 HTML 被转义', () => {
 
 console.log('\n[22] 给 AI Agent 的出题提示词');
 
-test('提示词带上 AGENTS.md 地址、先清单后出题与不编答案红线', () => {
+test('提示词带上 SKILL.md/AGENTS.md 地址、先清单后出题与不编答案红线', () => {
   const t = agentPromptText();
+  assert.ok(t.includes('https://raw.githubusercontent.com/liang2173/ctxt/master/SKILL.md'));
   assert.ok(t.includes('https://raw.githubusercontent.com/liang2173/ctxt/master/AGENTS.md'));
   assert.ok(t.includes('https://liang2173.github.io/ctxt/'));
   assert.ok(t.includes('考点清单'));
   assert.ok(t.includes('绝不编答案'));
-  assert.ok(t.includes('导入标准题库 JSON'));
+  assert.ok(t.includes('导入题库 JSON'));
+  assert.ok(t.includes('待核对'));
   assert.ok(t.trim().endsWith('我的资料如下：'));
 });
 

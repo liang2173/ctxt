@@ -1,9 +1,9 @@
 // 10. IMPORT / EXPORT
 // ──────────────────────────────────────
 
-// Split text into API-sized chunks at paragraph boundaries, preferring
-// top-level numbered item boundaries to avoid cutting mid-concept.
-// Also protects parallel short-list items from being merged.
+// Split text into API-sized chunks.
+// 有章节/小节标题的文档（如“第1章”“（一）……”）按整节切块，绝不把一节切两半；
+// 没有结构的文档沿用按段落贪心合并的老逻辑。
 function splitIntoChunks(text) {
   // Split into paragraphs: DOCX uses \n\n, pasted text uses \n
   const rawParas = text.split(/\n\n|\n/).map(p => p.trim()).filter(p => p.length > 0);
@@ -14,86 +14,120 @@ function splitIntoChunks(text) {
   const TOP_RE = /^\d{1,2}[、．.]\s*[一-鿿]/;
   const isTop = (p) => TOP_RE.test(p);
 
-  // Plan C: detect parallel short-list runs (≥2 consecutive short paragraphs
-  // without numbering, similar length). These are characteristic lists that
-  // should not be merged into a blob.
-  const isShortPlain = (p) => {
-    const len = p.length;
-    return len >= 5 && len <= 60 && !/^[\d(（①②③④⑤⑥⑦⑧⑨⑩第]/.test(p);
-  };
-  const parallelSet = new Set();
-  for (let i = 0; i < rawParas.length; ) {
-    if (isShortPlain(rawParas[i])) {
-      let j = i + 1;
-      while (j < rawParas.length && isShortPlain(rawParas[j])) j++;
-      if (j - i >= 2) {
-        for (let k = i; k < j; k++) parallelSet.add(k);
-      }
-      i = j;
-    } else {
-      i++;
-    }
-  }
+  // 章节 / 小节标题（“第1章”“（一）”“## 标题”）
+  const isHeading = (p) => /^第[0-9一二三四五六七八九十百]+章/.test(p)
+    || /^[（(][一二三四五六七八九十]+[）)]/.test(p)
+    || /^#{1,4}\s+/.test(p);
 
-  // Merge very short adjacent paragraphs (bare titles like "第一章").
-  // Preserve parallel list groups — join them with ； instead of merging.
-  const paras = [];
-  for (let i = 0; i < rawParas.length; ) {
-    if (parallelSet.has(i)) {
-      let group = rawParas[i];
-      i++;
-      while (i < rawParas.length && parallelSet.has(i)) {
-        group += '；' + rawParas[i];
-        i++;
-      }
-      paras.push(group);
-    } else {
-      let merged = rawParas[i];
-      i++;
-      while (i < rawParas.length && !parallelSet.has(i) && merged.length < 60) {
-        merged += '\n' + rawParas[i];
-        i++;
-      }
-      paras.push(merged);
-    }
-  }
-
-  const MAX_CHUNK = 2000; // chars per chunk — enough for ~8 KPs, safe for 8192 token output
   const chunks = [];
-  let current = '';
-  for (let i = 0; i < paras.length; i++) {
-    const para = paras[i];
-    const candidate = current ? current + '\n\n' + para : para;
-    if (candidate.length > MAX_CHUNK && current) {
-      // Prefer cutting at a top-level boundary within the next 3 paragraphs
-      let cutAt = i; // default: cut before current paragraph
-      for (let look = i; look < Math.min(i + 3, paras.length); look++) {
-        if (isTop(paras[look])) {
-          // Found a boundary — include intermediate paragraphs in this chunk
-          let extended = current;
-          for (let k = i; k < look; k++) {
-            extended += '\n\n' + paras[k];
-          }
-          // Only extend if it doesn't blow up the chunk too much
-          if (extended.length < MAX_CHUNK * 1.5) {
-            chunks.push(extended.trim());
-            current = '';
-            i = look - 1; // will be incremented by loop to start at `look`
-            cutAt = -1;   // signal that we already handled the cut
+  const pushGreedy = (paras, target) => {
+    let current = '';
+    for (let i = 0; i < paras.length; i++) {
+      const para = paras[i];
+      const candidate = current ? current + '\n\n' + para : para;
+      if (candidate.length > target && current) {
+        // Prefer cutting at a top-level boundary within the next 3 paragraphs
+        let cutAt = i; // default: cut before current paragraph
+        for (let look = i; look < Math.min(i + 3, paras.length); look++) {
+          if (isTop(paras[look])) {
+            let extended = current;
+            for (let k = i; k < look; k++) {
+              extended += '\n\n' + paras[k];
+            }
+            if (extended.length < target * 1.5) {
+              chunks.push(extended.trim());
+              current = '';
+              i = look - 1;
+              cutAt = -1;
+              break;
+            }
             break;
           }
-          break;
         }
+        if (cutAt >= 0) {
+          chunks.push(current.trim());
+          current = para;
+        }
+      } else {
+        current = candidate;
       }
-      if (cutAt >= 0) {
-        chunks.push(current.trim());
-        current = para;
-      }
-    } else {
-      current = candidate;
     }
+    if (current.trim()) chunks.push(current.trim());
+  };
+
+  if (rawParas.filter(isHeading).length >= 2) {
+    // 有结构的文档：先按标题切成“节”，再把整节拼成块（单节过长才内部再切）
+    const MAX_CHUNK = 2500;
+    const blocks = [];
+    let cur = [];
+    for (const p of rawParas) {
+      if (isHeading(p) && cur.length) {
+        blocks.push(cur.join('\n\n'));
+        cur = [];
+      }
+      cur.push(p);
+    }
+    if (cur.length) blocks.push(cur.join('\n\n'));
+
+    let current = '';
+    for (const b of blocks) {
+      if (b.length > MAX_CHUNK) {
+        if (current) { chunks.push(current); current = ''; }
+        pushGreedy(b.split(/\n\n+/).map(x => x.trim()).filter(Boolean), MAX_CHUNK);
+        continue;
+      }
+      const candidate = current ? current + '\n\n' + b : b;
+      if (candidate.length > MAX_CHUNK && current) {
+        chunks.push(current);
+        current = b;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) chunks.push(current);
+  } else {
+    // 无结构文本：沿用原有“平行短清单不合并”的段落整理逻辑
+    const isShortPlain = (p) => {
+      const len = p.length;
+      return len >= 5 && len <= 60 && !/^[\d(（①②③④⑤⑥⑦⑧⑨⑩第]/.test(p);
+    };
+    const parallelSet = new Set();
+    for (let i = 0; i < rawParas.length; ) {
+      if (isShortPlain(rawParas[i])) {
+        let j = i + 1;
+        while (j < rawParas.length && isShortPlain(rawParas[j])) j++;
+        if (j - i >= 2) {
+          for (let k = i; k < j; k++) parallelSet.add(k);
+        }
+        i = j;
+      } else {
+        i++;
+      }
+    }
+
+    const paras = [];
+    for (let i = 0; i < rawParas.length; ) {
+      if (parallelSet.has(i)) {
+        let group = rawParas[i];
+        i++;
+        while (i < rawParas.length && parallelSet.has(i)) {
+          group += '；' + rawParas[i];
+          i++;
+        }
+        paras.push(group);
+      } else {
+        let merged = rawParas[i];
+        i++;
+        while (i < rawParas.length && !parallelSet.has(i) && merged.length < 60) {
+          merged += '\n' + rawParas[i];
+          i++;
+        }
+        paras.push(merged);
+      }
+    }
+
+    pushGreedy(paras, 2000);
   }
-  if (current.trim()) chunks.push(current.trim());
 
   // Add brief context to chunks after the first
   for (let c = 1; c < chunks.length; c++) {
@@ -101,6 +135,16 @@ function splitIntoChunks(text) {
   }
 
   return chunks.length > 0 ? chunks : [text];
+}
+
+// 预检时估算考点数：有明确小节标题时按标题数（比按段落粗略估计准得多）
+function estimateKnowledgePoints(text) {
+  const lines = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const sections = lines.filter(l => /^[（(][一二三四五六七八九十]+[）)]/.test(l) || /^#{1,4}\s+/.test(l)).length;
+  if (sections >= 3) return sections;
+  const items = lines.filter(l => /^\d{1,2}[、．.]\s*[一-鿿]/.test(l)).length;
+  if (items >= 3) return items;
+  return Math.max(1, Math.round(lines.length / 3));
 }
 // ── PDF 文本提取：按需加载 pdf.js，不拖慢日常打开 ──
 let _pdfJsPromise = null;
@@ -243,9 +287,9 @@ async function aiGenerate() {
 
   // Pre-check: split locally and show preview
   const chunks = splitIntoChunks(text);
-  // Estimate knowledge points from paragraph count (rough: ~3 paras per KP)
+  // 有明确小节标题的文档按标题数估算考点；否则沿用段落粗略估计（约 3 段 1 个）
+  const estimatedItems = estimateKnowledgePoints(text);
   const paraCount = text.split(/\n\n|\n/).filter(p => p.trim()).length;
-  const estimatedItems = Math.max(1, Math.round(paraCount / 3));
   const estimatedTokens = chunks.length * 4000;
 
   panel.style.display = 'none';
@@ -264,7 +308,7 @@ async function aiGenerate() {
       <div class="ai-summary-card" style="border-left-color:var(--primary);">
         <div class="ai-summary-card-title">📝 检测到约 <strong>${estimatedItems || '?'}</strong> 个知识点 <span style="font-size:.72rem;color:var(--text-muted);cursor:pointer;font-weight:400;" onclick="togglePreCheckOriginal()">（编辑原文）</span></div>
         <div class="ai-summary-card-meta">
-          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${charCount} 字（有效字数，不计空白与加粗标记）${chunks.length > 1 ? `，将自动分 ${chunks.length} 次调用 API（每批≤12条，防止溢出）` : '，单次调用即可完成'}</span>
+          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${charCount} 字（有效字数，不计空白与加粗标记）${chunks.length > 1 ? `，按小节/标题边界自动分 ${chunks.length} 批调用 API` : '，单次调用即可完成'}</span>
         </div>
         <div class="ai-summary-card-meta" style="margin-top:4px;">
           <span style="font-size:.78rem;color:var(--text-muted);">预计消耗约 ${estimatedTokens} token${chunks.length > 1 ? ` · 整个过程约需 ${chunks.length * 15}-${chunks.length * 30} 秒` : ''}</span>
@@ -277,7 +321,8 @@ async function aiGenerate() {
     </div>
     <p id="preCheckWarning" style="margin-top:12px;font-size:.8rem;color:var(--warning);display:none;">⚠️ 未检测到清晰的序号结构，AI 可能无法正确拆分知识点。建议为每条知识点添加序号（如"1、""2."）。</p>
     <div class="btn-row" style="margin-top:12px;">
-      <button class="btn btn-primary btn-lg" id="confirmGenerateBtn" onclick="confirmGenerate()">🚀 开始生成</button>
+      <button class="btn btn-primary btn-lg" id="confirmGenerateBtn" onclick="confirmGenerate()">🚀 开始生成（${chunks.length} 批）</button>
+      ${chunks.length > 1 ? `<button class="btn btn-ghost btn-lg" onclick="trialGenerate()">🧪 先试跑第 1 批（看题质）</button>` : ''}
       <button class="btn btn-ghost" onclick="clearPending()">取消</button>
     </div>
   `;
@@ -303,6 +348,7 @@ async function aiGenerate() {
 function clearPending() {
   _pendingText = null;
   window._pendingImages = [];
+  window._trialMode = false;
   const btn = document.getElementById('aiGenerateBtn');
   btn.disabled = false;
   btn.innerHTML = '🚀 AI 生成题目';
@@ -318,9 +364,101 @@ function confirmGenerate() {
       _pendingText = edited;
     }
   }
+  window._trialMode = false;
   document.getElementById('aiGenerateBtn').disabled = false;
   document.getElementById('aiGenerateBtn').innerHTML = '🚀 AI 生成题目';
   aiGenerate();
+}
+
+// 先试跑第 1 批：只生成第一块，确认题质后再继续剩余批次
+function trialGenerate() {
+  const textarea = document.getElementById('preCheckTextarea');
+  if (textarea && textarea.style.display !== 'none') {
+    const edited = textarea.value.trim();
+    if (edited && edited.length >= 10) {
+      _pendingText = edited;
+    }
+  }
+  window._trialMode = true;
+  document.getElementById('aiGenerateBtn').disabled = false;
+  document.getElementById('aiGenerateBtn').innerHTML = '🚀 AI 生成题目';
+  aiGenerate();
+}
+
+function continueAfterTrial() {
+  const rest = window._trialRemainText;
+  window._trialRemainText = null;
+  if (!rest) return;
+  document.getElementById('aiSummary').style.display = 'none';
+  doGenerate(rest);
+}
+
+function retryFailedGen() {
+  const list = window._failedGenChunks || [];
+  window._failedGenChunks = [];
+  if (!list.length) return;
+  document.getElementById('aiSummary').style.display = 'none';
+  doGenerate(list.join('\n\n'));
+}
+
+// 把一个过长的分块按段落/句子对半拆开，用于 JSON 截断或解析失败时自动拆小重试
+function splitChunkInHalf(text) {
+  const s = String(text || '').replace(/^\[接上文[^\]]*\]\s*/, '').trim();
+  if (s.length < 200) return [];
+  const splitList = (parts) => {
+    if (parts.length < 2) return [];
+    const total = parts.reduce((n, p) => n + p.length, 0);
+    let acc = 0, cut = -1;
+    for (let i = 0; i < parts.length - 1; i++) {
+      acc += parts[i].length;
+      if (acc >= total / 2) { cut = i; break; }
+    }
+    if (cut < 0) return [];
+    const a = parts.slice(0, cut + 1).join('\n\n').trim();
+    const b = parts.slice(cut + 1).join('\n\n').trim();
+    return (a && b && a.length < s.length && b.length < s.length) ? [a, b] : [];
+  };
+  const paras = s.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const byPara = splitList(paras);
+  if (byPara.length === 2) return byPara;
+  const sentences = s.split(/(?<=[。；！？!?;])/).map(x => x.trim()).filter(Boolean);
+  return splitList(sentences);
+}
+
+// 生成一块：解析/截断错误时自动对半拆开重试（最多 2 层），空返回不瞎拆
+async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk) {
+  try {
+    const result = await callDeepSeekAPI(chunk, onChunk, imgs);
+    const parsed = parseAIResult(result);
+    const checked = validateAndRepair(parsed);
+    if (!checked.kps || checked.kps.length === 0) {
+      const err = new Error('AI 返回的 JSON 里没有合格题目（可能输出被截断或格式不对）');
+      err.retryable = true;
+      throw err;
+    }
+    attachImagesToKPs(checked.kps, imgs);
+    return checked;
+  } catch (e) {
+    const parts = (depth < 2 && (e.retryable || e.apiParseError || e.finishReason === 'length'))
+      ? splitChunkInHalf(chunk) : [];
+    if (parts.length !== 2) throw e;
+    toast(`⚠️ ${label} 输出异常，已拆成 2 小段重试`, 'info');
+    const merged = {
+      kps: [],
+      stats: { choiceFixed: 0, choiceDropped: 0, fillDropped: 0, shortDropped: 0, kpDropped: 0, questions: 0 }
+    };
+    let lastErr = null;
+    for (let pi = 0; pi < parts.length; pi++) {
+      const subImgs = imgs.filter(im => parts[pi].includes('[图' + im.marker + ']'));
+      try {
+        const r = await generateChunkWithFallback(parts[pi], subImgs, `${label}-${pi + 1}`, depth + 1, onChunk);
+        merged.kps.push(...r.kps);
+        Object.keys(merged.stats).forEach(k => { merged.stats[k] += (r.stats && r.stats[k]) || 0; });
+      } catch (e2) { lastErr = e2; }
+    }
+    if (merged.kps.length) return merged;
+    throw lastErr || e;
+  }
 }
 
 function restoreOriginalText() {
@@ -357,10 +495,23 @@ async function doGenerate(text) {
 
   let kpCount = 0;
   const qaTotals = { choiceFixed: 0, choiceDropped: 0, fillDropped: 0, shortDropped: 0, kpDropped: 0, questions: 0 };
+  const failedChunks = [];
+  let lastChunkErr = null;
+  window._failedGenChunks = [];
+  let trialMode = false, trialRemain = 0;
 
   try {
-    const chunks = splitIntoChunks(text);
     const docImages = window._pendingImages || [];
+    trialMode = !!window._trialMode;
+    window._trialMode = false;
+    let chunks = splitIntoChunks(text);
+    if (trialMode && chunks.length > 1) {
+      window._trialRemainText = chunks.slice(1).join('\n\n');
+      trialRemain = chunks.length - 1;
+      chunks = chunks.slice(0, 1);
+    } else {
+      window._trialRemainText = null;
+    }
     const isChunked = chunks.length > 1;
     if (isChunked) {
       document.getElementById('aiProgressTitle').textContent = `🤖 AI 正在生成题目...（共 ${chunks.length} 批）`;
@@ -370,14 +521,14 @@ async function doGenerate(text) {
 
     for (let ci = 0; ci < chunks.length; ci++) {
       const chunk = chunks[ci];
-      const chunkLabel = isChunked ? `第${ci + 1}/${chunks.length}批` : '';
+      const chunkLabel = trialMode ? '试跑第1批' : (isChunked ? `第${ci + 1}/${chunks.length}批` : '');
 
       let chunkKpCount = 0, chunkHasChoice = false, chunkHasFill = false, chunkHasShort = false;
 
       let chunkKPs = [];
       const chunkImgs = docImages.filter(im => chunk.includes('[图' + im.marker + ']'));
       try {
-        const result = await callDeepSeekAPI(chunk, (accumulated) => {
+        const checked = await generateChunkWithFallback(chunk, chunkImgs, chunkLabel || '本批', 0, (accumulated) => {
           const kpMatches = accumulated.match(/"id"\s*:\s*"kp_/g);
           if (kpMatches && kpMatches.length > chunkKpCount) {
             chunkKpCount = kpMatches.length;
@@ -400,12 +551,8 @@ async function doGenerate(text) {
             ? `${chunkLabel} · 已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`
             : `已识别 ${chunkKpCount} 个知识点 · ${accumulated.length} 字符`;
           streamContent.textContent = accumulated;
-        }, chunkImgs);
-
-        const parsed = parseAIResult(result);
-        const checked = validateAndRepair(parsed);
+        });
         chunkKPs = checked.kps;
-        attachImagesToKPs(chunkKPs, chunkImgs);
         qaTotals.choiceFixed += checked.stats.choiceFixed;
         qaTotals.choiceDropped += checked.stats.choiceDropped;
         qaTotals.fillDropped += checked.stats.fillDropped;
@@ -413,8 +560,10 @@ async function doGenerate(text) {
         qaTotals.kpDropped += checked.stats.kpDropped;
         qaTotals.questions += checked.stats.questions;
       } catch (e) {
+        lastChunkErr = e;
+        failedChunks.push({ label: chunkLabel || `第${ci + 1}批`, text: chunk });
         if (chunks.length === 1) throw e;
-        toast(`⚠️ 第${ci + 1}/${chunks.length}批解析失败（${e.message.slice(0, 40)}...），已跳过，建议补导该段文本`, 'error');
+        toast(`⚠️ ${chunkLabel || `第${ci + 1}/${chunks.length}批`}生成失败（${e.message.slice(0, 50)}...），已跳过，可稍后重试失败批次`, 'error');
         continue;
       }
 
@@ -422,7 +571,9 @@ async function doGenerate(text) {
         if (chunks.length === 1) {
           throw new Error('AI 未能生成有效题目，请检查知识点文本格式');
         }
-        toast(`⚠️ 第${ci + 1}/${chunks.length}批未生成有效题目，该批次内容可能被跳过`, 'error');
+        failedChunks.push({ label: chunkLabel || `第${ci + 1}批`, text: chunk });
+        toast(`⚠️ ${chunkLabel || `第${ci + 1}/${chunks.length}批`}未生成有效题目，该批次内容已跳过`, 'error');
+        continue;
       }
       allNewKPs = allNewKPs.concat(chunkKPs);
       kpCount += chunkKPs.length;
@@ -442,7 +593,9 @@ async function doGenerate(text) {
       document.getElementById(id).className = 'ai-stage done';
     });
 
-    if (allNewKPs.length === 0) throw new Error('AI 未能生成有效题目，请检查知识点文本格式');
+    if (allNewKPs.length === 0) {
+      throw new Error('AI 未能生成有效题目' + (lastChunkErr ? '：' + lastChunkErr.message : '，请检查知识点文本格式'));
+    }
     // For chunked generation, KPs were already saved per-chunk; only save here for single-chunk
     if (!isChunked) {
       assignBatches(allNewKPs);
@@ -458,7 +611,7 @@ async function doGenerate(text) {
     const qaLine = (qaTotals.choiceFixed || droppedTotal || qaTotals.kpDropped)
       ? `<div style="font-size:.75rem;color:#92400e;background:#fef3c7;border-radius:6px;padding:6px 10px;margin-top:6px;">🧪 质检：修正 ${qaTotals.choiceFixed} 道选择题答案，剔除 ${droppedTotal} 道不合格题目（选择 ${qaTotals.choiceDropped} / 填空 ${qaTotals.fillDropped} / 简答 ${qaTotals.shortDropped}）${qaTotals.kpDropped ? `，另有 ${qaTotals.kpDropped} 个知识点因无合格题目被跳过` : ''}</div>`
       : '';
-    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 次调用 API 完成）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span></div>${qaLine}<div class="ai-summary-cards">`;
+    let html = `<div class="ai-summary-header">✅ 成功生成 <strong>${allNewKPs.length}</strong> 个知识点，共 <strong>${totalQ}</strong> 道题${batchInfo}，已导入"${escapeHtml(proj().name)}"${trialMode ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（试跑：只生成了第 1 批${trialRemain > 0 ? `，剩余 ${trialRemain} 批未生成` : ''}）</span>` : isChunked ? `<br><span style="font-size:.75rem;color:var(--text-muted);">（分 ${chunks.length} 次调用 API 完成）</span>` : ''}<br><span style="font-size:.75rem;color:var(--text-muted);">📥 备份文件已自动下载，每批${batchSize()}个知识点，逐批解锁刷题</span></div>${qaLine}<div class="ai-summary-cards">`;
     displayKPs.forEach(kp => {
       const cQ = kp.questions.choice?.length || 0;
       const fQ = kp.questions.fill_blank?.length || 0;
@@ -478,6 +631,15 @@ async function doGenerate(text) {
       html += `<p style="text-align:center;color:var(--text-muted);font-size:.8rem;">...以及其他 ${allNewKPs.length - 15} 个知识点</p>`;
     }
     html += '</div>';
+    if (failedChunks.length) {
+      window._failedGenChunks = failedChunks.map(f => f.text);
+      const failedLabels = failedChunks.map(f => f.label).join('、');
+      html += `<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--warning-light);color:#92400e;font-size:.8rem;">⚠️ 有 ${failedChunks.length} 批没有成功（${escapeHtml(failedLabels)}），已成功的批次都已保存。可以只重试失败部分。</div>
+        <div style="margin-top:8px;"><button class="btn btn-ghost" onclick="retryFailedGen()">🔁 重试失败的 ${failedChunks.length} 批</button></div>`;
+    }
+    if (trialMode && trialRemain > 0) {
+      html += `<div style="margin-top:10px;"><button class="btn btn-primary" onclick="continueAfterTrial()">▶ 继续生成剩余 ${trialRemain} 批</button></div>`;
+    }
     summary.innerHTML = html;
     summary.style.display = '';
     setTimeout(() => { panel.style.display = 'none'; }, 2500);

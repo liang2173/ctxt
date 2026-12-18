@@ -190,8 +190,8 @@
 
   <!-- AI Import -->
   <div class="import-section">
-    <h3>🤖 AI 智能导入（推荐）</h3>
-    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">上传 .docx 或 .txt 文档，AI 会自动拆解知识点并生成选择题、填空题、简答题</p>
+    <h3>🤖 AI 智能导入（填 API Key，在页面内出题）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">上传 .docx / .txt / .pdf，程序按文档的小节/章节标题切块交给 AI 生成题目。预检后可以先试跑第 1 批看题质；某批输出被截断会自动拆小重试，已成功的批次会保留。</p>
     <div class="file-drop" id="fileDrop">
       <div class="icon">📁</div>
       <p>点击上传或拖拽文件到此处</p>
@@ -264,8 +264,8 @@
 
   <!-- 标准题库 JSON 导入（不用 AI） -->
   <div class="import-section">
-    <h3>📦 导入标准题库 JSON（不用 AI）</h3>
-    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;">已经有现成的题目 JSON（比如学习通导出、别的工具转好的）就用这个：直接入库，答案和解析都是原文给的，不用再抽一遍。一份 JSON 变成一个练习组，可以整份重做模拟考试。</p>
+    <h3>📦 导入题库 JSON（AI Agent 出好的题库，推荐）</h3>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:10px;">让豆包、Codex 等 AI Agent 读你的资料（含课堂录音转写、带划记的 PDF/讲义、作业）后直接产出题库 JSON，用这里导入：不用填 API Key、可离线，答案和解析都来自你的资料。一份 JSON 变成一个练习组，可以整份重做模拟考试。</p>
     <details style="margin-bottom:10px;">
       <summary style="font-size:.82rem;cursor:pointer;color:var(--text-secondary);">支持的 JSON 格式（点开看）</summary>
       <div style="font-size:.8rem;color:var(--text-muted);line-height:1.7;margin-top:6px;">
@@ -286,7 +286,7 @@
       <button class="btn btn-sm btn-ghost" onclick="copyAgentPrompt()" title="复制一段出题提示词，连同讲义/作业发给豆包、Codex 等 AI Agent，让它按标准格式出题，不用填 API Key">📋 复制 AI 出题提示词</button>
       <span style="font-size:.78rem;color:var(--text-muted);">图片按文件名 <code>imgN</code> 对上题干里的 <code>{"img": N}</code></span>
     </div>
-    <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:8px;">没有 API Key？点「📋 复制 AI 出题提示词」，连同资料发给任意 AI Agent（也可以直接把仓库链接丢给它，它会读里面的 AGENTS.md），拿到 JSON 再回来导入。</div>
+    <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:8px;">没有 API Key？点「📋 复制 AI 出题提示词」，连同资料（课堂录音/转写稿、划记 PDF、讲义、作业）发给任意 AI Agent；也可以直接把仓库链接丢给它，它会读里面的 SKILL.md / AGENTS.md。Agent 会先列带出处的考点清单，你删改确认后再出 JSON。拿到 JSON 后回来导入。</div>
     <div id="jsonStatus" style="margin-bottom:8px;font-size:.82rem;color:var(--text-secondary);"></div>
     <div id="jsonPreview"></div>
   </div>

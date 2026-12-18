@@ -363,7 +363,7 @@ async function callDeepSeekAPI(userText, onChunk, images) {
   } else {
     userContent = `请将以下知识点文本处理为题目：\n\n${userText}`;
   }
-  const { content, raw } = await streamChatCompletion({
+  const { content, raw, finishReason } = await streamChatCompletion({
     model,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
@@ -374,7 +374,20 @@ async function callDeepSeekAPI(userText, onChunk, images) {
     response_format: { type: 'json_object' },
     stream: true
   }, onChunk);
-  return safeParseJSON(content, raw);
+  if (!content || !content.trim()) {
+    const err = new Error(`AI 返回了空内容${finishReason ? '（finish_reason: ' + finishReason + '）' : ''}。请检查设置里的模型（${model}）是否支持 JSON 输出/流式；推理型模型可能把 token 花在思考上，换一个普通对话模型再试。`);
+    err.finishReason = finishReason || '';
+    throw err;
+  }
+  try {
+    const obj = safeParseJSON(content, raw);
+    if (obj && typeof obj === 'object') obj._finishReason = finishReason || '';
+    return obj;
+  } catch (e) {
+    e.apiParseError = true;
+    e.finishReason = finishReason || e.finishReason || '';
+    throw e;
+  }
 }
 
 // ──────────────────────────────────────
@@ -441,13 +454,13 @@ function safeParseJSON(text, rawForDebug) {
   );
 }
 
-// 截断/局部损坏时：把 questions 数组里已经写完整的对象一个个捞出来（最后一个没写完的丢弃）
-function _salvageQuestionObjects(text) {
+// 从 JSON 文本里按 key 找数组，把数组里已经写完整的对象一个个捞出来（最后一个没写完的丢弃）
+function _salvageTopObjects(text, keyName) {
   const src = String(text || '');
-  const key = src.indexOf('"questions"') !== -1 ? src.indexOf('"questions"') : src.indexOf('"items"');
-  if (key === -1) return null;
+  const key = src.indexOf('"' + keyName + '"');
+  if (key === -1) return [];
   const from = src.indexOf('[', key);
-  if (from === -1) return null;
+  if (from === -1) return [];
 
   const out = [];
   let i = from + 1;
@@ -473,6 +486,18 @@ function _salvageQuestionObjects(text) {
     catch (e) { try { out.push(JSON.parse(_repairStringEscaping(slice))); } catch (e2) { /* 这条也坏了，放弃 */ } }
     i = end + 1;
   }
+  return out;
+}
+
+// 截断/局部损坏时：优先抢救知识点生成器的 knowledge_points（嵌套结构），再兼容顶层 questions/items
+function _salvageQuestionObjects(text) {
+  const src = String(text || '');
+  if (src.indexOf('"knowledge_points"') !== -1) {
+    const kps = _salvageTopObjects(src, 'knowledge_points');
+    if (kps.length) return { knowledge_points: kps, _salvaged: true };
+  }
+  const keyName = src.indexOf('"questions"') !== -1 ? 'questions' : 'items';
+  const out = _salvageTopObjects(src, keyName);
   return out.length ? { questions: out, skipped: [], _salvaged: true } : null;
 }
 
@@ -535,7 +560,9 @@ function assignBatches(newKPs) {
 
 function parseAIResult(aiResult) {
   const newKPs = [];
-  for (const raw of (aiResult.knowledge_points || [])) {
+  const list = Array.isArray(aiResult) ? aiResult
+    : (aiResult && (aiResult.knowledge_points || aiResult.knowledgePoints)) || [];
+  for (const raw of list) {
     const kp = {
       id: uid(),
       content: raw.content || '',
