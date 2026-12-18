@@ -32,6 +32,7 @@ const src = [
   fn('05-ai-generator.js', 'validateAndRepair'),
   fn('10-import-export.js', 'splitIntoChunks'),
   fn('10-import-export.js', 'mergeProgressItem'),
+  fn('10-import-export.js', 'countEffectiveChars'),
   read('13-extract.js').match(/const EXTRACT_QSTART_RE = [^\n]+;/)[0],
   read('13-extract.js').match(/const EXTRACT_LINE_DECOR_RE = [^\n]+;/)[0],
   read('13-extract.js').match(/const EXTRACT_QHEAD_RE = [^\n]+;/)[0],
@@ -143,7 +144,7 @@ vm.runInContext(src, ctx);
 
 const {
   normalizeFillText, levenshtein, checkFillAnswer, normOptionText,
-  validateAndRepair, splitIntoChunks, mergeProgressItem,
+  validateAndRepair, splitIntoChunks, mergeProgressItem, countEffectiveChars,
   normalizeForMatch, splitForExtract, countQuestionNumbers,
   findSourceSnippet, verifyExtracted, parseExtractResult,
   answerableQs, isPendingKP, getLevelOrder, buildExtractedKP,
@@ -1895,6 +1896,22 @@ test('提示词带上 AGENTS.md 地址、先清单后出题与不编答案红线
   assert.ok(t.includes('绝不编答案'));
   assert.ok(t.includes('导入标准题库 JSON'));
   assert.ok(t.trim().endsWith('我的资料如下：'));
+});
+
+console.log('\n[23] 导入文本的有效字数口径');
+
+test('有效字数不计空白和 docx 加粗标记，标点与英文字母照算', () => {
+  assert.equal(countEffectiveChars('字字 字\n\n**重点**，MODIS！'), '字字字重点，MODIS！'.length);
+  assert.equal(countEffectiveChars('  \n\t\u3000  '), 0);
+  assert.equal(countEffectiveChars(null), 0);
+});
+
+test('30000 上限按有效字数：3万字正文夹带换行/空白/加粗标记仍通过', () => {
+  const body = '国'.repeat(30000);
+  const decorated = body.match(/.{1,100}/g).map(s => '**' + s + '**').join('\n\n  ') + '  \n';
+  assert.ok(decorated.length > 30000, '原始长度应已超过 30000');
+  assert.equal(countEffectiveChars(decorated), 30000);
+  assert.equal(countEffectiveChars(decorated + '字'), 30001);
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);

@@ -4952,6 +4952,12 @@ async function extractPdfText(file) {
 
 let _pendingText = null;  // 预检通过待生成的文本
 
+// 估算“有效字数”：去掉空白（换行、缩进、空格）和 docx 解析时加的 ** 加粗标记后再数。
+// 上限按这个数算，就不会因为段落间换行、缩进或加粗标记把一份正常字数的文档挡在门外。
+function countEffectiveChars(text) {
+  return String(text == null ? '' : text).replace(/\s+/g, '').replace(/\*\*/g, '').length;
+}
+
 async function aiGenerate() {
   const fileInput = document.getElementById('fileInput');
   const pasteText = document.getElementById('pasteText').value.trim();
@@ -4998,17 +5004,18 @@ async function aiGenerate() {
     }
   }
 
-  if (!text || text.length < 10) {
+  const charCount = countEffectiveChars(text);
+  if (!text || charCount < 10) {
     toast('请上传文件或粘贴至少10个字的知识点文本', 'error');
     return;
   }
 
   // Detect image-based PDF: text is suspiciously short
   const fileWasPDF = fileInput.files.length > 0 && fileInput.files[0].name.endsWith('.pdf');
-  const isImagePDF = fileWasPDF && text.length < 50;
+  const isImagePDF = fileWasPDF && charCount < 50;
 
-  if (text.length > 30000) {
-    toast('文本过长，建议分批导入（每次不超过30000字）', 'error');
+  if (charCount > 30000) {
+    toast(`文本过长：有效字数 ${charCount}，上限 30000 字（不计空白与加粗标记）；建议分批导入`, 'error');
     return;
   }
 
@@ -5029,7 +5036,7 @@ async function aiGenerate() {
     <div class="ai-summary-cards">
       ${isImagePDF ? `<div class="ai-summary-card" style="border-left-color:var(--danger);background:var(--danger-light);margin-bottom:10px;">
         <div class="ai-summary-card-title" style="color:var(--danger);">⚠️ 检测到图片型 PDF</div>
-        <div class="ai-summary-card-meta">此 PDF 无法提取文字内容（仅解析出 ${text.length} 字）。请将内容复制到 Word 或直接粘贴文本后重试。</div>
+        <div class="ai-summary-card-meta">此 PDF 无法提取文字内容（仅解析出 ${charCount} 字）。请将内容复制到 Word 或直接粘贴文本后重试。</div>
       </div>` : ''}
       ${docxImageCount > 0 ? `<div class="ai-summary-card" style="border-left-color:var(--warning);background:var(--warning-light);margin-bottom:10px;">
         <div class="ai-summary-card-title" style="color:#92400e;">🖼️ 检测到 ${docxImageCount} 张图片（将随文本一起交给视觉模型）</div>
@@ -5038,7 +5045,7 @@ async function aiGenerate() {
       <div class="ai-summary-card" style="border-left-color:var(--primary);">
         <div class="ai-summary-card-title">📝 检测到约 <strong>${estimatedItems || '?'}</strong> 个知识点 <span style="font-size:.72rem;color:var(--text-muted);cursor:pointer;font-weight:400;" onclick="togglePreCheckOriginal()">（编辑原文）</span></div>
         <div class="ai-summary-card-meta">
-          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${text.length} 字${chunks.length > 1 ? `，将自动分 ${chunks.length} 次调用 API（每批≤12条，防止溢出）` : '，单次调用即可完成'}</span>
+          <span style="font-size:.82rem;color:var(--text-secondary);">输入文本 ${charCount} 字（有效字数，不计空白与加粗标记）${chunks.length > 1 ? `，将自动分 ${chunks.length} 次调用 API（每批≤12条，防止溢出）` : '，单次调用即可完成'}</span>
         </div>
         <div class="ai-summary-card-meta" style="margin-top:4px;">
           <span style="font-size:.78rem;color:var(--text-muted);">预计消耗约 ${estimatedTokens} token${chunks.length > 1 ? ` · 整个过程约需 ${chunks.length * 15}-${chunks.length * 30} 秒` : ''}</span>
@@ -5060,7 +5067,7 @@ async function aiGenerate() {
   window._preCheckOriginal = originalText;
 
   // Warn if text is dense and unstructured (very few paragraphs for its length)
-  if (paraCount < 3 && text.length > 1000) {
+  if (paraCount < 3 && charCount > 1000) {
     document.getElementById('preCheckWarning').style.display = '';
   }
 
