@@ -118,6 +118,7 @@ const src = [
   fn('16-exam.js', 'parseBlanksFromAnswer'),
   fn('16-exam.js', 'normalizeQuestionItem'),
   fn('16-exam.js', 'parseQuestionJSON'),
+  fn('16-exam.js', 'agentPromptText'),
   fn('16-exam.js', 'examFullScore'),
   fn('16-exam.js', 'examScoreQuestion'),
   read('16-exam.js').match(/const EXAM_SELF_LEVELS = [\s\S]*?\];/)[0],
@@ -157,7 +158,7 @@ const {
   splitSubParts, splitSubAnswers,
   backupFileName,
   isClozeGroup, clozeSubAnswerIdx, gradeClozeGroup, clozeAnswerString,
-  jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, examFullScore, examScoreQuestion,
+  jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, agentPromptText, examFullScore, examScoreQuestion,
   examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice,
   paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView,
   paperPrintHtml
@@ -1882,6 +1883,18 @@ test('打印时题干里的 HTML 被转义', () => {
   const html = paperPrintHtml([{ type: 'choice', q: { id: 'e1', type: 'choice', text: '<b>粗体</b>', options: ['甲', '乙'], answer: '甲' }, view: null, kpId: 'k' }], {});
   assert.ok(html.includes('&lt;b&gt;粗体&lt;/b&gt;'));
   assert.ok(!html.includes('<b>粗体</b>'));
+});
+
+console.log('\n[22] 给 AI Agent 的出题提示词');
+
+test('提示词带上 AGENTS.md 地址、先清单后出题与不编答案红线', () => {
+  const t = agentPromptText();
+  assert.ok(t.includes('https://raw.githubusercontent.com/liang2173/ctxt/master/AGENTS.md'));
+  assert.ok(t.includes('https://liang2173.github.io/ctxt/'));
+  assert.ok(t.includes('考点清单'));
+  assert.ok(t.includes('绝不编答案'));
+  assert.ok(t.includes('导入标准题库 JSON'));
+  assert.ok(t.trim().endsWith('我的资料如下：'));
 });
 
 console.log(`\n${passed} 项通过${process.exitCode ? '，存在失败' : '，全部通过'}\n`);

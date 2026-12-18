@@ -2,6 +2,8 @@
 
 An AI-powered memory reinforcement tool built on cognitive science. Upload your study notes, let AI generate multi-level quiz questions, and let the spaced-repetition algorithm handle your review schedule.
 
+> 🤖 **Hand the repo link to any AI agent**: Doubao, Codex, Claude and others will read [AGENTS.md](./AGENTS.md) and turn your lecture notes, homework or past papers into a standard question-bank JSON that imports directly — no API key needed. Live app: https://liang2173.github.io/ctxt/
+
 ## ✨ Features
 
 - **🤖 AI Question Generation** — Upload `.docx` / `.txt` / text paste; the AI model automatically extracts knowledge points and intelligently assigns question types (choice/fill/short-answer) based on content type (definition/feature/process/background)
@@ -100,6 +102,14 @@ Question structures exported from Chaoxing-style platforms can be converted into
 - Grouped cloze (one option set per blank) also counts as a single question and is scored per blank
 - Numbered sub-questions in a subjective item become independent cards, one answer box each
 - Images can be supplied two ways: `{"img": 1}` plus a matching image file (`img1.png`, picked in the "choose images" selector), or a base64 data URL written straight into the JSON (`{"img": "data:image/jpeg;base64,..."}`). The latter keeps a JSON self-contained, which is handy when importing on a phone
+
+### Let an AI Agent Build the Question Bank (No API Key)
+
+If you would rather not enter an API key in the app, any AI agent can do it for you:
+
+1. In the "Import Standard Question Bank JSON" block on the Import page, click "📋 Copy AI question-writing prompt" and send it to Doubao, Codex, Claude or another agent together with your notes / homework / past papers; or simply hand the repo link https://github.com/liang2173/ctxt to the agent — it will read [AGENTS.md](./AGENTS.md) at the repo root
+2. The agent first drafts a topic list (with sources and evidence) for you to trim, then outputs the standard JSON
+3. Save that JSON as a `.json` file and pick it in "Import Standard Question Bank JSON"; the full field spec and per-type examples live in [AGENTS.md](./AGENTS.md)
 
 ### Supported AI Platforms
 

@@ -1,0 +1,13 @@
+# AI 智记（ctxt）
+
+> 单文件 HTML 刷题应用：导入标准题库 JSON 后刷题、练习、模拟考试、随机组卷（可打印 A4 试卷），答完题可按需调用 AI 做深度解析并追问；数据只存在浏览器本地，免注册。
+
+如果用户丢来本仓库链接并附上学习资料，默认他想让你按 AGENTS.md 的规范把资料出成可直接导入的题库 JSON。
+
+## 关键链接
+
+- [给 AI Agent 的说明（出题 JSON 规范、自检清单、任务分流）](https://raw.githubusercontent.com/liang2173/ctxt/master/AGENTS.md): 先读这一份，包含完整 JSON 字段表与各题型示例
+- [在线使用](https://liang2173.github.io/ctxt/): 打开即用，无需安装
+- [中文说明 README](https://github.com/liang2173/ctxt/blob/master/README.md): 功能、使用说明、AI 平台列表
+- [English README](https://github.com/liang2173/ctxt/blob/master/README_EN.md): English guide
+- [GitHub 仓库](https://github.com/liang2173/ctxt): 源码（src/）、构建脚本（build.mjs）、单测（tests/run-tests.mjs）

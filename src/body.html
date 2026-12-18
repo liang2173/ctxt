@@ -283,8 +283,10 @@
         选图片（可选，可多选）
         <input type="file" id="jsonImgInput" accept="image/*" multiple style="display:none;" onchange="jsonImagesChosen(event)">
       </label>
+      <button class="btn btn-sm btn-ghost" onclick="copyAgentPrompt()" title="复制一段出题提示词，连同讲义/作业发给豆包、Codex 等 AI Agent，让它按标准格式出题，不用填 API Key">📋 复制 AI 出题提示词</button>
       <span style="font-size:.78rem;color:var(--text-muted);">图片按文件名 <code>imgN</code> 对上题干里的 <code>{"img": N}</code></span>
     </div>
+    <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:8px;">没有 API Key？点「📋 复制 AI 出题提示词」，连同资料发给任意 AI Agent（也可以直接把仓库链接丢给它，它会读里面的 AGENTS.md），拿到 JSON 再回来导入。</div>
     <div id="jsonStatus" style="margin-bottom:8px;font-size:.82rem;color:var(--text-secondary);"></div>
     <div id="jsonPreview"></div>
   </div>
