@@ -2006,26 +2006,30 @@ test('有效字数不计空白和 docx 加粗标记，标点与英文字母照�
 
 console.log('\n[24] 两阶段生成：先拆知识点清单，再逐条出题');
 
-test('拆分结果：兼容对象/数组、去掉空条、保留顺序和 tags', () => {
+test('拆分结果：兼容对象/数组、去掉空条、保留顺序、title 和 tags', () => {
   const a = parseSplitResult({ knowledge_points: [
-    { content: '第一条原文', tags: ['概念'] },
+    { title: '第一条主题', content: '第一条原文', tags: ['概念'] },
     { content: '  ' },
     '第二条原文',
     { text: '第三条原文', tags: '不是数组' }
   ] });
   assert.equal(a.length, 3);
   assert.deepEqual(Array.from(a, x => x.content), ['第一条原文', '第二条原文', '第三条原文']);
+  assert.equal(a[0].title, '第一条主题');
+  assert.equal(a[1].title, '');
   assert.deepEqual(Array.from(a[0].tags), ['概念']);
   assert.deepEqual(Array.from(a[2].tags), []);
   assert.equal(parseSplitResult([{ content: '数组里的知识点' }])[0].content, '数组里的知识点');
   assert.equal(parseSplitResult({}).length, 0);
 });
 
-test('逐条出题提示词明确只处理一条', () => {
+test('逐条出题提示词明确只处理一条，并带上知识点主题', () => {
   const p = buildKPQuestionsPrompt('狭义遥感的概念原文');
   assert.ok(p.includes('只放这一条'));
   assert.ok(p.includes('不要拆分也不要合并'));
   assert.ok(p.includes('狭义遥感的概念原文'));
+  const p2 = buildKPQuestionsPrompt('原文', '知识点主题');
+  assert.ok(p2.includes('知识点主题：知识点主题'));
 });
 
 test('模型多拆了几条时合并回一条，content 以程序传入原文为准', () => {
@@ -2039,7 +2043,7 @@ test('模型多拆了几条时合并回一条，content 以程序传入原文为
   assert.equal(mergeKPsToOne([], '原文', []), null);
 });
 
-test('拆分提示词要求先板块后归组，排除批注/页码/图注/记忆要点并防止拆碎与丢上下文', () => {
+test('拆分提示词要求先板块后归组，按主题自洽性而非编号拆分，且不写死任何具体学科例子', () => {
   const sp = vm.runInContext('SPLIT_SYSTEM_PROMPT', ctx);
   assert.ok(sp.includes('不是知识点'));
   assert.ok(sp.includes('页码'));
@@ -2049,10 +2053,13 @@ test('拆分提示词要求先板块后归组，排除批注/页码/图注/记�
   assert.ok(sp.includes('先板块，再知识点'));
   assert.ok(sp.includes('整体阅读、划分板块'));
   assert.ok(sp.includes('板块内判断归属'));
-  assert.ok(sp.includes('不要拆成 4 条'));
+  assert.ok(sp.includes('归组的自洽检验'));
+  assert.ok(sp.includes('编号、标点、句子数量都不是拆分依据'));
+  assert.ok(sp.includes('知识点主题'));
   assert.ok(sp.includes('带上所属小标题'));
   assert.ok(sp.includes('不漏板块'));
   assert.ok(sp.includes('逐字找到'));
+  assert.ok(!sp.includes('遥感探测的特点'));
 });
 
 test('30000 上限按有效字数：3万字正文夹带换行/空白/加粗标记仍通过', () => {

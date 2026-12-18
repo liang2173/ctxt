@@ -468,7 +468,7 @@ async function generateChunkWithFallback(chunk, imgs, label, depth, onChunk, onS
     if (onStage) onStage({ phase: 'kpStart', label, index: ki + 1, total: kpList.length, current: item.content, depth });
     const subImgs = imgs.filter(im => item.content.includes('[图' + im.marker + ']'));
     try {
-      const result = await callOneKPQuestions(item.content, onChunk, subImgs);
+      const result = await callOneKPQuestions(item.content, onChunk, subImgs, item.title);
       const rawKPs = parseAIResult(result);
       const one = mergeKPsToOne(rawKPs, item.content, item.tags);
       const checked = validateAndRepair(one ? [one] : []);
