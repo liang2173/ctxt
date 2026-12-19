@@ -7131,18 +7131,29 @@ function drillSubmitCloze(isForgot) {
   fb.innerHTML += `<div style="font-size:.85rem;">答对 ${g.right}/${g.total} 空</div>`;
 }
 
-// 简答题自评：等用户确认对错后再一次性记账，答对不会被误插进重做队列
+// 简答题自评：自评后再记账；自评题（含案例分析）本轮答对也再排一次强化记忆
 function drillSelfAssess(ok) {
   const st = drillState;
   if (!st) return;
-  const q = st.list[st.idx].q;
+  const cur = st.list[st.idx];
+  const q = cur.q;
   drillRecord(q, ok, ok ? 'full' : 'wrong');
+  let reinforced = false;
+  if (ok) {
+    // 答对强化：只在第一次出现时插一次，强化那遍不再插，避免无限循环
+    if (!cur.retry && !st.list.some(x => x.q === q && x.retry)) {
+      st.list.splice(drillRetryPos(st.idx, st.list.length), 0, { type: cur.type, q, retry: true, orig: cur.orig });
+      reinforced = true;
+    }
+  }
   drillSaveProgress(false);
   const last = st.idx >= st.list.length - 1;
   const fb = document.getElementById('drillFeedback');
   fb.className = 'feedback show ' + (ok ? 'correct' : 'wrong');
   fb.innerHTML = (ok ? '✅ 记为答对' : '❌ 记为答错') + ` · 这道题已做 ${q.tries || 0} 次，正确率 ${Math.round((q.correct || 0) / Math.max(1, q.tries || 1) * 100)}%`
-    + (ok ? '' : '<div class="tier-note">答错了：这道题会隔几道插回来重做一次。</div>');
+    + (ok
+      ? (reinforced ? '<div class="tier-note">答对了：这道题本轮会再出现一次，强化记忆。</div>' : '')
+      : (cur && !cur.retry ? '<div class="tier-note">答错了：这道题会隔几道插回来重做一次。</div>' : ''));
   document.getElementById('drillActions').innerHTML = `
     <button class="btn btn-primary" onclick="drillNext()">${last ? '完成这一轮' : '下一题 →'}</button>`;
 }
