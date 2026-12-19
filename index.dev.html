@@ -4781,6 +4781,7 @@ function renderKPItem(list, kp) {
   // 练习组（导入题库）：不显示等级/熟练度/斩杀，显示练习进度
   if (kp.drill) {
     const s = drillGroupStats(kp);
+    const answerableTotal = Math.max(0, s.total - s.pending);
     const pendingBadge = pendingQ
       ? ` · <span class="ex-badge pending">待补答案 ${pendingQ}</span>`
       : '';
@@ -4788,7 +4789,7 @@ function renderKPItem(list, kp) {
       <div class="kp-info" style="cursor:pointer;" onclick="viewKPQuestions('${kp.id}')" title="点击查看这一组的全部题目">
         <div class="kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
         <div class="kp-meta">
-          <span class="ex-badge ok">练习组</span> · ${totalQ} 题 · ${s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过'}${s.wrong ? ` · <span style="color:var(--danger);">错题 ${s.wrong}</span>` : ''}${pendingBadge}
+          <span class="ex-badge ok">练习组</span> · ${totalQ} 题 · 已作答 ${s.seen}/${answerableTotal}（完成首轮） · 已掌握 ${s.mastered}/${answerableTotal}（全对达标） · ${s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过'}${s.wrong ? ` · <span style="color:var(--danger);">错题 ${s.wrong}</span>` : ''}${pendingBadge}
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -6482,11 +6483,14 @@ function drillGroups() {
 function drillGroupStats(kp) {
   const all = drillAllQuestions(kp);
   const pending = all.filter(x => x.q.needsAnswer).length;
-  const wrong = all.filter(x => !x.q.needsAnswer && x.q.lastWrong).length;
-  const partial = all.filter(x => !x.q.needsAnswer && !x.q.lastWrong && x.q.lastPartial).length;
-  const tried = all.filter(x => (x.q.tries || 0) > 0).length;
-  const untried = all.filter(x => !x.q.needsAnswer && !((x.q.tries || 0) > 0)).length;
-  return { total: all.length, pending, wrong, partial, tried, untried, rounds: kp.drillRounds || 0 };
+  const answerable = all.filter(x => !x.q.needsAnswer);
+  const wrong = answerable.filter(x => x.q.lastWrong).length;
+  const partial = answerable.filter(x => !x.q.lastWrong && x.q.lastPartial).length;
+  // 已作答（已见过）：至少做过一遍；已掌握：最近一次作答全对，达到标准
+  const seen = answerable.filter(x => (x.q.tries || 0) > 0).length;
+  const mastered = answerable.filter(x => (x.q.tries || 0) > 0 && !x.q.lastWrong && !x.q.lastPartial).length;
+  const untried = answerable.length - seen;
+  return { total: all.length, pending, wrong, partial, tried: seen, seen, mastered, untried, rounds: kp.drillRounds || 0 };
 }
 
 // ── 列表 ──
@@ -6510,7 +6514,8 @@ function renderDrillList() {
     const answerableTotal = Math.max(0, s.total - s.pending);
     const badges = [
       `${s.total} 题`,
-      `已做 ${s.tried}/${answerableTotal}`,
+      `<span title="已作答（做过至少一遍）：已完成首轮作答">已作答 ${s.seen}/${answerableTotal}（完成首轮）</span>`,
+      `<span title="已掌握（最近一次作答全对）：已达到全对标准">已掌握 ${s.mastered}/${answerableTotal}（全对达标）</span>`,
       s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过',
       s.wrong ? `<span style="color:var(--danger);">错题 ${s.wrong}</span>` : '',
       s.partial ? `<span style="color:var(--warning);">部分对 ${s.partial}</span>` : '',
@@ -6771,7 +6776,7 @@ function renderDrillQuestion() {
       <div style="font-size:.82rem;color:var(--text-secondary);">
         <strong>${escapeHtml(kp.content || '练习组')}</strong>
         · <span class="${cur.retry ? 'drill-pos-retry' : ''}">${posText}</span>
-        · <span id="drillProgText">进度 ${done}/${total}</span>${modeText}
+        · <span id="drillProgText">本轮进度 ${done}/${total}</span>${modeText}
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="btn btn-sm btn-ghost" onclick="drillRestart()" title="清掉这次进度，从第 1 题重新开始">↺ 从头</button>
@@ -6808,7 +6813,7 @@ function updateDrillProgressUi() {
   const total = st.baseCount || st.list.length;
   const done = (st.covered || []).length;
   const txt = document.getElementById('drillProgText');
-  if (txt) txt.textContent = `进度 ${done}/${total}`;
+  if (txt) txt.textContent = `本轮进度 ${done}/${total}`;
   const fill = document.getElementById('drillProgFill');
   if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
   const bar = document.getElementById('drillProgBar');
@@ -7196,12 +7201,13 @@ function drillFinishRound() {
   parts.push(wrongNow ? `还错 ${wrongNow} 道` : '没有全错的题');
   if (partialNow) parts.push(`部分对 ${partialNow} 道`);
   parts.push(`组内错题 ${s.wrong} 道`);
+  const answerableTotal = Math.max(0, s.total - s.pending);
   box.innerHTML = `
     <h3 style="margin-bottom:8px;">🎉 这一轮刷完了</h3>
     <p style="color:var(--text-secondary);font-size:.9rem;margin-bottom:12px;">
       ${escapeHtml(kp.content || '练习组')} · 第 ${kp.drillRounds} 轮 · ${parts.join(' · ')}
     </p>
-    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">这组已做 ${s.tried}/${Math.max(0, s.total - s.pending)} 题。下一轮会先出错过的、没全对的、还没做过的（全错 → 部分对 → 没做过 → 全对）。</p>
+    <p style="color:var(--text-muted);font-size:.8rem;margin-bottom:12px;">本组进度：已作答 ${s.seen}/${answerableTotal}（完成首轮） · 已掌握 ${s.mastered}/${answerableTotal}（全对达标）。下一轮排序：错题 → 部分对 → 未作答 → 已掌握。</p>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="startDrill('${kp.id}','seq')">🔁 再刷一遍</button>
       ${wrongNow ? `<button class="btn" onclick="startDrill('${kp.id}','wrong')">只练本轮错题（${wrongNow}）</button>` : ''}

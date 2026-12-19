@@ -40,6 +40,7 @@ function renderKPItem(list, kp) {
   // 练习组（导入题库）：不显示等级/熟练度/斩杀，显示练习进度
   if (kp.drill) {
     const s = drillGroupStats(kp);
+    const answerableTotal = Math.max(0, s.total - s.pending);
     const pendingBadge = pendingQ
       ? ` · <span class="ex-badge pending">待补答案 ${pendingQ}</span>`
       : '';
@@ -47,7 +48,7 @@ function renderKPItem(list, kp) {
       <div class="kp-info" style="cursor:pointer;" onclick="viewKPQuestions('${kp.id}')" title="点击查看这一组的全部题目">
         <div class="kp-content">${escapeHtml(kp.content || kp.tags.join(' · ') || '(未命名)')}</div>
         <div class="kp-meta">
-          <span class="ex-badge ok">练习组</span> · ${totalQ} 题 · ${s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过'}${s.wrong ? ` · <span style="color:var(--danger);">错题 ${s.wrong}</span>` : ''}${pendingBadge}
+          <span class="ex-badge ok">练习组</span> · ${totalQ} 题 · 已作答 ${s.seen}/${answerableTotal}（完成首轮） · 已掌握 ${s.mastered}/${answerableTotal}（全对达标） · ${s.rounds ? `已刷 ${s.rounds} 轮` : '还没刷过'}${s.wrong ? ` · <span style="color:var(--danger);">错题 ${s.wrong}</span>` : ''}${pendingBadge}
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">

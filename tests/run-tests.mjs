@@ -524,6 +524,14 @@ test('练习组统计：题数 / 错题 / 轮数', () => {
   assert.equal(s.total, 2);
   assert.equal(s.wrong, 1);
   assert.equal(s.tried, 1);
+  assert.equal(s.seen, 1);
+  assert.equal(s.mastered, 0);
+  kp.questions.choice[1].tries = 1; kp.questions.choice[1].correct = 1;
+  const s2 = drillGroupStats(kp);
+  assert.equal(s2.seen, 2);
+  assert.equal(s2.mastered, 1);
+  kp.questions.choice[1].lastPartial = true;
+  assert.equal(drillGroupStats(kp).mastered, 0);
   assert.equal(s.rounds, 2);
 });
 
