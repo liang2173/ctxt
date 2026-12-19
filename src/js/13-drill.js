@@ -449,15 +449,15 @@ function drillChoose(letter) {
   let correctIdx = opts.findIndex(o => o === answerContent);
   if (correctIdx === -1) {
     const al = String(view.answer || '').trim().charAt(0).toUpperCase();
-    correctIdx = 'ABCDEF'.indexOf(al);
+    correctIdx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(al);
   }
-  const pickedIdx = 'ABCDEF'.indexOf(letter);
+  const pickedIdx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
   const isCorrect = correctIdx >= 0 && pickedIdx === correctIdx;
 
   document.querySelectorAll('#drillBody .option-btn').forEach(btn => {
     btn.disabled = true;
     const b = btn.getAttribute('data-letter');
-    if (correctIdx >= 0 && 'ABCDEF'[correctIdx] === b) btn.classList.add('correct');
+    if (correctIdx >= 0 && 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[correctIdx] === b) btn.classList.add('correct');
     if (b === letter && !isCorrect) btn.classList.add('wrong');
   });
 
@@ -547,7 +547,7 @@ function drillSubmitMulti(isForgot) {
   const cur = st.list[st.idx];
   const q = cur.q;
   const view = drillViewOf(cur);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (view.options || []).map(normOptionText);
   const correctTexts = multiAnswerTexts(view);
   const picked = Array.from(document.querySelectorAll('#drillBody .option-btn.selected'))
@@ -598,7 +598,7 @@ function drillPickShared(subIdx, letter) {
   row.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
   if (!already) btn.classList.add('selected');
   if (!Array.isArray(q._drillSharedPicked)) q._drillSharedPicked = new Array(q.subs.length).fill(-1);
-  q._drillSharedPicked[subIdx] = already ? -1 : 'ABCDEF'.indexOf(letter);
+  q._drillSharedPicked[subIdx] = already ? -1 : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
 }
 
 function drillSubmitShared(isForgot) {
@@ -606,7 +606,7 @@ function drillSubmitShared(isForgot) {
   if (!st || st.answered) return;
   const q = st.list[st.idx].q;
   if (!isSharedGroup(q)) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const g = gradeSharedGroup(q, q._drillSharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
@@ -648,7 +648,7 @@ function drillSubmitCloze(isForgot) {
   if (!st || st.answered) return;
   const q = st.list[st.idx].q;
   if (!isClozeGroup(q)) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const g = gradeClozeGroup(q, q._drillSharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
   const isCorrect = tier === 'full';

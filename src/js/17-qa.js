@@ -52,7 +52,7 @@ function qaQuestionDigest(q) {
   const opts = (q.options || []).map(normOptionText);
   if (opts.length) {
     lines.push('【选项】');
-    opts.forEach((o, i) => lines.push('  ' + 'ABCDEF'[i] + '. ' + o));
+    opts.forEach((o, i) => lines.push('  ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + '. ' + o));
   }
   if (q.subs && q.subs.length) {
     lines.push('【小题】');

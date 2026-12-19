@@ -776,7 +776,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
   <!-- Manual Import -->
   <div class="import-section">
     <h3>✏️ 手动添加题目</h3>
-    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">格式固定、量很少时用。支持格式：<code>题目|答案</code> 或 <code>题目=答案</code>，每行一题；选择题写成题干 + A/B/C/D 选项行 + <code>答案：B</code>。没写答案的题会标成"待补答案"，导入后到「练习」页反复刷。排版比较乱的话，用上面的「AI 抽取」。</p>
+    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:12px;">格式固定、量很少时用。支持格式：<code>题目|答案</code> 或 <code>题目=答案</code>，每行一题；选择题写成题干 + A/B/C… 选项行 + <code>答案：B</code>。没写答案的题会标成"待补答案"，导入后到「练习」页反复刷。排版比较乱的话，用上面的「AI 抽取」。</p>
     <div class="input-wrap">
       <textarea id="manualText" placeholder="中国的首都是哪里？|北京&#10;1+1等于几？=2&#10;以下哪个是编程语言？&#10;A. Java&#10;B. 英语&#10;C. 数学&#10;D. 物理&#10;答案：A"></textarea>
     </div>
@@ -1026,7 +1026,12 @@ function isMultiQuestion(q) {
   if (!q || q.type !== 'choice' || q.judge) return false;
   if (q.multi) return true;
   const a = String(q.answer || '').trim();
-  if (/^[A-Fa-f]{2,}$/.test(a.replace(/[\s,，、；;．.\-]/g, ''))) return true;   // "ABC" / "A、C"
+  const letters = a.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
+  if (/^[A-Z]{2,}$/.test(letters)) {
+    const n = (q.options || []).length;
+    const idxs = letters.split('').map(l => l.charCodeAt(0) - 65);
+    if (idxs.every(i => i >= 0 && i < n) && new Set(idxs).size >= 2) return true;
+  }
   if (a && /[；;]/.test(a) && (q.options || []).length > 1) return true;          // 多个选项原文用；连接
   return false;
 }
@@ -1038,8 +1043,9 @@ function multiAnswerTexts(q) {
   const a = String(q.answer || '').trim();
   if (!a) return [];
   const letters = a.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-  if (/^[A-F]+$/.test(letters)) {
-    return letters.split('').map(l => opts[l.charCodeAt(0) - 65]).filter(Boolean);
+  if (/^[A-Z]+$/.test(letters)) {
+    const idxs = letters.split('').map(l => l.charCodeAt(0) - 65);
+    if (idxs.every(i => i >= 0 && i < opts.length)) return idxs.map(i => opts[i]).filter(Boolean);
   }
   const parts = a.split(/[；;、,，]/).map(s => s.trim()).filter(Boolean);
   const hits = [];
@@ -1072,7 +1078,7 @@ function gradeMulti(pickedTexts, correctTexts) {
 // 多选答案的字母写法（用于回显"正确答案：A、C"）
 function answerLettersOf(q, correctTexts) {
   const opts = (q.options || []).map(normOptionText);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   return (correctTexts || []).map(t => {
     const i = opts.findIndex(o => normalizeForMatch(o) === normalizeForMatch(t));
     return i >= 0 ? letters[i] : '';
@@ -1101,7 +1107,7 @@ function clozeSubAnswerIdx(sub) {
   const opts = ((sub && sub.options) || []).map(normOptionText);
   const raw = String((sub && sub.answer) || '').trim();
   if (!raw || !opts.length) return -1;
-  const lead = raw.match(/^[（(]?\s*([A-Fa-f])\b/);
+  const lead = raw.match(/^[（(]?\s*([A-Za-z])\b/);
   if (lead) {
     const i = lead[1].toUpperCase().charCodeAt(0) - 65;
     if (i >= 0 && i < opts.length) return i;
@@ -1137,7 +1143,7 @@ function gradeClozeGroup(q, pickedIdx) {
 
 // 题组式完型填空的答案汇总写法："(1)B (2)C …"（每空用的是它自己那组选项的字母）
 function clozeAnswerString(q) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   return ((q && q.subs) || []).map((s, i) => {
     const idx = clozeSubAnswerIdx(s);
     return (s.subNo || ('(' + (i + 1) + ')')) + (idx >= 0 ? letters[idx] : '?');
@@ -1149,12 +1155,12 @@ function sharedSubAnswerIdx(q, sub) {
   const opts = ((q && q.options) || []).map(normOptionText);
   const raw = String((sub && sub.answer) || '').trim();
   if (!raw || !opts.length) return -1;
-  const onlyLetter = raw.match(/^[（(]?\s*([A-Fa-f])\s*[)）]?\s*[.．、)）]?\s*$/);
+  const onlyLetter = raw.match(/^[（(]?\s*([A-Za-z])\s*[)）]?\s*[.．、)）]?\s*$/);
   if (onlyLetter) {
     const i = onlyLetter[1].toUpperCase().charCodeAt(0) - 65;
     return i >= 0 && i < opts.length ? i : -1;
   }
-  const leadLetter = raw.match(/^[（(]?\s*([A-Fa-f])\s*[)）]?\s*[.．、)）]\s*\S/);
+  const leadLetter = raw.match(/^[（(]?\s*([A-Za-z])\s*[)）]?\s*[.．、)）]\s*\S/);
   if (leadLetter) {
     const i = leadLetter[1].toUpperCase().charCodeAt(0) - 65;
     if (i >= 0 && i < opts.length) return i;
@@ -1191,7 +1197,7 @@ function gradeSharedGroup(q, pickedIdx) {
 
 // 整组答案的汇总写法："(1)A (2)B (3)C"，给题库查看器和导出用
 function sharedAnswerString(q) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const subs = (q && q.subs) || [];
   return subs.map((s, i) => {
     const idx = sharedSubAnswerIdx(q, s);
@@ -1205,7 +1211,7 @@ function parseSharedAnswerString(str, count) {
   const n = count || 0;
   if (!s) return [];
   const numbered = [];
-  const re = /[（(]?\s*(\d{1,3})\s*[)）]?\s*[:：]?\s*([A-Fa-f])(?![A-Za-z])/g;
+  const re = /[（(]?\s*(\d{1,3})\s*[)）]?\s*[:：]?\s*([A-Za-z])(?![A-Za-z])/g;
   let m;
   while ((m = re.exec(s))) numbered.push({ no: parseInt(m[1], 10), letter: m[2].toUpperCase() });
   if (numbered.length) {
@@ -1214,7 +1220,7 @@ function parseSharedAnswerString(str, count) {
     numbered.forEach(o => { if (o.no >= 1 && o.no <= arr.length) arr[o.no - 1] = o.letter; });
     return arr;
   }
-  const letters = s.replace(/[^A-Fa-f]/g, '').toUpperCase().split('');
+  const letters = s.replace(/[^A-Za-z]/g, '').toUpperCase().split('');
   return letters.slice(0, n || letters.length);
 }
 
@@ -2184,7 +2190,7 @@ const SYSTEM_PROMPT = `你是记忆刷题系统的出题器。用户每次只给
 ## 干扰项
 - 优先用我给出的其他知识点主题里真实存在的概念做干扰项；不够时用同一学科、同一颗粒度的真实概念。
 - 禁止跨学科硬凑（例如遥感题里出现地图投影参数、属性表字段）。
-- 干扰项与正确项同类同粒度，不能一眼排除；四个选项互斥、不重复。
+- 干扰项与正确项同类同粒度，不能一眼排除；选项之间互斥、不重复。
 - 不要在题干或解析里用 ABCD 指代选项。
 
 ## 出题禁区
@@ -2851,7 +2857,7 @@ function parseAIResult(aiResult) {
 // 5.5 生成后质检：修正常见错误，剔除不合格题目
 // ──────────────────────────────────────
 function normOptionText(s) {
-  return String(s == null ? '' : s).replace(/^[A-Fa-f][\.．、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(s == null ? '' : s).replace(/^[A-Za-z][\.．、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
 }
 
 function dedupeBy(arr, keyFn) {
@@ -2882,16 +2888,16 @@ function validateAndRepair(kps) {
     if (!kp || !kp.content || kp.content.trim().length < 6) { stats.kpDropped++; return; }
     if (!kp.questions) kp.questions = { choice: [], fill_blank: [], short_answer: [] };
 
-    // 选择题：选项去字母前缀，答案归一到选项原文；2–4 个选项才算合格
+    // 选择题：选项去字母前缀，答案归一到选项原文；2–26 个选项（A–Z）才算合格
     const beforeC = (kp.questions.choice || []).length;
     kp.questions.choice = dedupeBy((kp.questions.choice || []).map(q => {
       let opts = dedupeBy((q.options || []).map(normOptionText).filter(Boolean), o => o.replace(/\s+/g, ''));
-      if (opts.length > 4) opts = opts.slice(0, 4);
+      if (opts.length > 26) opts = opts.slice(0, 26);
       if (opts.length < 2) return null;
       const ans = normOptionText(q.answer);
       let idx = opts.findIndex(o => o === ans);
       if (idx === -1) idx = opts.findIndex(o => o.replace(/\s+/g, '') === ans.replace(/\s+/g, ''));
-      if (idx === -1 && /^[A-Fa-f]$/.test(ans)) {
+      if (idx === -1 && /^[A-Za-z]$/.test(ans)) {
         const i = ans.toUpperCase().charCodeAt(0) - 65;
         if (i >= 0 && i < opts.length) idx = i;
       }
@@ -2961,11 +2967,11 @@ function parseManualText(text, groupSize) {
     const line = lines[i];
 
     // Check for choice question
-    if (!line.match(/^[A-Fa-f][\.．\、\)）]\s/) && !line.match(/^答案\s*[:：]/i)) {
+    if (!line.match(/^[A-Za-z][\.．\、\)）]\s/) && !line.match(/^答案\s*[:：]/i)) {
       const qLine = line;
       const options = [];
       i++;
-      while (i < lines.length && lines[i].match(/^[A-Fa-f][\.．\、\)）]\s/)) {
+      while (i < lines.length && lines[i].match(/^[A-Za-z][\.．\、\)）]\s/)) {
         options.push(lines[i]);
         i++;
       }
@@ -3307,10 +3313,10 @@ function renderStudy() {
     optList.style.display = '';
     const multi = isMultiQuestion(q);
     // Strip letter prefixes and shuffle to avoid position-based false memory
-    const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.\、\)]\s*/, '').trim());
+    const stripped = q.options.map(opt => opt.replace(/^[A-Za-z][\.\、\)]\s*/, '').trim());
     // 主策略：内容匹配。AI 的 answer 字段可直接填选项文本（如"科林斯柱式"），
     // 程序通过文本比对定位正确选项，彻底消除字母协调出错的问题。
-    const answerContent = q.answer.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim();
+    const answerContent = q.answer.replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim();
     let correctIdx = stripped.findIndex(content => content === answerContent);
     // 兜底：字母匹配（兼容旧数据，answer 仅为单个字母如 "C"）
     if (correctIdx === -1) {
@@ -3320,7 +3326,7 @@ function renderStudy() {
     const correctContent = correctIdx >= 0 ? stripped[correctIdx] : null;
     const indices = stripped.map((_, i) => i);
     shuffle(indices);
-    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     const origLetters = letters;
     const letterMap = {}; // 原始字母 → 混排后字母，用于解析中的字母引用转换
     const shuffledToContent = {}; // 混排后字母 → 选项原文（用于纠正答案键时回写）
@@ -3523,7 +3529,7 @@ function renderSharedGroupStudy(q) {
   document.getElementById('qText').textContent = q.text;
   const optList = document.getElementById('optionsList');
   optList.style.display = '';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   // 共用选项整组打乱一次，小题答案跟着换字母（避免只记位置）
   const indices = opts.map((_, i) => i);
@@ -3578,7 +3584,7 @@ function submitSharedGroup(isForgot) {
   const g = gradeSharedGroup(q, q._sharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
   const isCorrect = tier === 'full';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const newLetterOf = q._sharedNewLetterOf || {};
 
@@ -3894,32 +3900,32 @@ function translateChoiceExplanation(explanation, letterMap) {
   if (!explanation || !letterMap) return explanation;
   let result = explanation;
   // 选项A / 选项B / 选项C / 选项D
-  result = result.replace(/选项([A-Fa-f])/g, (_, letter) => {
+  result = result.replace(/选项([A-Za-z])/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return '选项' + (letterMap[upper] || upper);
   });
   // A选项 / B选项 / C选项 / D选项
-  result = result.replace(/([A-Fa-f])选项/g, (_, letter) => {
+  result = result.replace(/([A-Za-z])选项/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return (letterMap[upper] || upper) + '选项';
   });
   // 答案为A / 答案是A / 答案：A / 答案:A
-  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // 选A / 选择A
-  result = result.replace(/(选(?:择)?)\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(选(?:择)?)\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // A项 / 第A项
-  result = result.replace(/(第?)([A-Fa-f])项/g, (_, prefix, letter) => {
+  result = result.replace(/(第?)([A-Za-z])项/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper) + '项';
   });
   // 正确选项为A / 正确选项是A / 正确选项：A
-  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
@@ -4276,13 +4282,13 @@ function viewKPQuestions(kpId) {
         answerHtml = `
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;">
             <span class="ex-badge pending">待补答案</span>
-            <input type="text" id="qvAns-${q.id}" placeholder="${isShared ? '整组写法，如 (1)A (2)B (3)C' : t.key === 'choice' ? '填选项原文，或 A/B/C/D（多选填 ABC）' : '填答案'}"
+            <input type="text" id="qvAns-${q.id}" placeholder="${isShared ? '整组写法，如 (1)A (2)B (3)C' : t.key === 'choice' ? '填选项原文，或 A/B/C…（多选填 ABC）' : '填答案'}"
                    style="flex:1;min-width:160px;padding:6px 10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.85rem;">
             <button class="btn btn-sm btn-primary" onclick="saveMissingAnswer('${kp.id}','${t.key}','${q.id}')">保存</button>
           </div>`;
       } else if (t.key === 'choice' && isClozeGroup(q)) {
         // 题组式完型填空：每个空各有一组选项，答案按自己的字母回显
-        const letters = 'ABCDEF';
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         answerHtml = (q.subs || []).map((s, i) => {
           const idx = clozeSubAnswerIdx(s);
           const no = s.subNo || ('(' + (i + 1) + ')');
@@ -4290,7 +4296,7 @@ function viewKPQuestions(kpId) {
             <span style="color:var(--success);">→ ${idx >= 0 ? letters[idx] + '（' + escapeHtml((s.options || [])[idx] || '') + '）' : '（未定）'}</span></div>`;
         }).join('');
       } else if (isShared) {
-        const letters = 'ABCDEF';
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         const opts = (q.options || []).map(normOptionText);
         const groupLine = `<div style="font-size:.82rem;margin-top:2px;color:var(--success);">整组答案：<strong>${escapeHtml(sharedAnswerString(q))}</strong></div>`;
         answerHtml = groupLine + (q.subs || []).map((s, i) => {
@@ -4305,7 +4311,7 @@ function viewKPQuestions(kpId) {
           const letters = answerLettersOf(q, texts);
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(letters.join('、'))}（${escapeHtml(texts.join('；'))}）</span>`;
         } else {
-          const ans = (q.answer || '').replace(/^[A-Fa-f][\.、\)]\s*/, '').trim();
+          const ans = (q.answer || '').replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim();
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(ans)}</span>`;
         }
       } else {
@@ -4321,7 +4327,7 @@ function viewKPQuestions(kpId) {
         ? `<span class="shared-note">🔗 共用选项题${q.shared.subNo ? ' · 小题 ' + escapeHtml(q.shared.subNo) : ''}${q.shared.groupSize ? ' · 共 ' + q.shared.groupSize + ' 小题' : ''}</span> `
         : '';
       const optHtml = t.key === 'choice' && (q.options || []).length
-        ? `<div style="font-size:.82rem;color:var(--text-secondary);margin-top:4px;">${(q.options || []).map((o, i) => `${'ABCDEF'[i] || ''}. ${escapeHtml(normOptionText(o))}`).join('　')}</div>`
+        ? `<div style="font-size:.82rem;color:var(--text-secondary);margin-top:4px;">${(q.options || []).map((o, i) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || ''}. ${escapeHtml(normOptionText(o))}`).join('　')}</div>`
         : '';
       questionsHtml += `
         <div class="qv-question">
@@ -4376,14 +4382,14 @@ function saveMissingAnswer(kpId, type, qId) {
       if (!arr.length || arr.some(x => !x)) { toast('要按小题顺序写全，例如 (1)A (2)B (3)C', 'error'); return; }
       // 字母换成共用选项的原文，和抽取入库时的写法保持一致
       q.subs.forEach((s, i) => {
-        const idx = 'ABCDEF'.indexOf(String(arr[i] || '').toUpperCase());
+        const idx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(String(arr[i] || '').toUpperCase());
         s.answer = (idx >= 0 && opts[idx]) ? opts[idx] : arr[i];
       });
       q.answer = sharedAnswerString(q);
       q.multi = false;
     } else {
       const letters = val.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-      if (/^[A-F]{2,}$/.test(letters)) {
+      if (/^[A-Z]{2,}$/.test(letters)) {
         // 多选题：填 ABC / A、C 这种字母串
         const texts = letters.split('').map(l => opts[l.charCodeAt(0) - 65]).filter(Boolean);
         if (texts.length !== letters.length) { toast('字母超出了选项范围', 'error'); return; }
@@ -4392,8 +4398,8 @@ function saveMissingAnswer(kpId, type, qId) {
       } else {
         const norm = normalizeForMatch(val);
         let hit = opts.find(o => normalizeForMatch(o) === norm);
-        if (!hit && /^[A-Fa-f]$/.test(val)) hit = opts[val.toUpperCase().charCodeAt(0) - 65];
-        if (!hit) { toast('答案要写选项原文，或填 A/B/C/D（多选填 ABC）', 'error'); return; }
+        if (!hit && /^[A-Za-z]$/.test(val)) hit = opts[val.toUpperCase().charCodeAt(0) - 65];
+        if (!hit) { toast('答案要写选项原文，或填 A/B/C…（多选填 ABC）', 'error'); return; }
         q.answer = hit;
         q.multi = false;
       }
@@ -4567,8 +4573,8 @@ function showAnswerCorrectionPanel(q, kp) {
   if (isSharedGroup(q)) { showSharedCorrectionPanel(q, kp); return; }
 
   // 去掉选项的字母前缀，展示纯文本
-  const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim());
-  const letters = 'ABCDEF';
+  const stripped = q.options.map(opt => opt.replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim());
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   // 替换反馈内容和操作区，展示纠正面板
   const fb = document.getElementById('feedback');
@@ -4606,7 +4612,7 @@ function applyAnswerCorrection(q, kp, correctContent) {
 
 // 共用选项题纠错：每个小题一个下拉，改完保存
 function showSharedCorrectionPanel(q, kp) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const fb = document.getElementById('feedback');
   fb.className = 'feedback show';
@@ -6896,15 +6902,15 @@ function drillChoose(letter) {
   let correctIdx = opts.findIndex(o => o === answerContent);
   if (correctIdx === -1) {
     const al = String(view.answer || '').trim().charAt(0).toUpperCase();
-    correctIdx = 'ABCDEF'.indexOf(al);
+    correctIdx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(al);
   }
-  const pickedIdx = 'ABCDEF'.indexOf(letter);
+  const pickedIdx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
   const isCorrect = correctIdx >= 0 && pickedIdx === correctIdx;
 
   document.querySelectorAll('#drillBody .option-btn').forEach(btn => {
     btn.disabled = true;
     const b = btn.getAttribute('data-letter');
-    if (correctIdx >= 0 && 'ABCDEF'[correctIdx] === b) btn.classList.add('correct');
+    if (correctIdx >= 0 && 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[correctIdx] === b) btn.classList.add('correct');
     if (b === letter && !isCorrect) btn.classList.add('wrong');
   });
 
@@ -6994,7 +7000,7 @@ function drillSubmitMulti(isForgot) {
   const cur = st.list[st.idx];
   const q = cur.q;
   const view = drillViewOf(cur);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (view.options || []).map(normOptionText);
   const correctTexts = multiAnswerTexts(view);
   const picked = Array.from(document.querySelectorAll('#drillBody .option-btn.selected'))
@@ -7045,7 +7051,7 @@ function drillPickShared(subIdx, letter) {
   row.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
   if (!already) btn.classList.add('selected');
   if (!Array.isArray(q._drillSharedPicked)) q._drillSharedPicked = new Array(q.subs.length).fill(-1);
-  q._drillSharedPicked[subIdx] = already ? -1 : 'ABCDEF'.indexOf(letter);
+  q._drillSharedPicked[subIdx] = already ? -1 : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
 }
 
 function drillSubmitShared(isForgot) {
@@ -7053,7 +7059,7 @@ function drillSubmitShared(isForgot) {
   if (!st || st.answered) return;
   const q = st.list[st.idx].q;
   if (!isSharedGroup(q)) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const g = gradeSharedGroup(q, q._drillSharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
@@ -7095,7 +7101,7 @@ function drillSubmitCloze(isForgot) {
   if (!st || st.answered) return;
   const q = st.list[st.idx].q;
   if (!isClozeGroup(q)) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const g = gradeClozeGroup(q, q._drillSharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
   const isCorrect = tier === 'full';
@@ -7560,7 +7566,7 @@ function locateAnchor(text, anchor, from, noFallback) {
     const afterHead = /^\s*(?:\d{1,3}\s*[、．.．)）]\s*[（(][^）)）]{1,24}[)）]|【[^】]{1,12}】)\s*$/.test(before);
     const lineEnd = text.indexOf('\n', hit);
     const line = text.slice(hit, lineEnd < 0 ? text.length : lineEnd).trim();
-    const isOptionOrAnswer = /^[A-F]\s*[.．、)）]/.test(line) || /^(正确答案|参考答案|答案解析|答案)/.test(line);
+    const isOptionOrAnswer = /^[A-Z]\s*[.．、)）]/.test(line) || /^(正确答案|参考答案|答案解析|答案)/.test(line);
     if ((atLineStart || afterHead) && !isOptionOrAnswer) return hit;
     i = hit + 1;
   }
@@ -7614,7 +7620,7 @@ function extendSharedStart(text, start) {
     const prevStart = text.lastIndexOf('\n', prevEnd - 1) + 1;
     const bare = stripLineDecor(text.slice(prevStart, prevEnd)).trim();
     if (EXTRACT_QHEAD_RE.test(bare)) { best = prevStart; break; }
-    const isOpt = /^[A-F]\s*[.．、)）]/.test(bare);
+    const isOpt = /^[A-Z]\s*[.．、)）]/.test(bare);
     const isNote = /共用|备选答案/.test(bare);
     if (isOpt || isNote || !bare) { cur = prevStart; best = cur; continue; }
     break;
@@ -7679,7 +7685,7 @@ function buildStructurePlan(text, scan, maxLen) {
       const oi = locateAnchor(text, b.optionsAnchor, prevStart, true);
       if (oi >= 0 && oi < b.start) {
         const optText = text.slice(blockStartAt(text, oi), b.start).trim();
-        const looksLikeOptions = /(^|\n)\s*[A-F]\s*[.．、)）]/.test(optText);
+        const looksLikeOptions = /(^|\n)\s*[A-Z]\s*[.．、)）]/.test(optText);
         const hasHead = optText.split('\n').some(l => EXTRACT_QHEAD_RE.test(stripLineDecor(l)));
         if (optText && optText.length <= 300 && looksLikeOptions && !hasHead && body.indexOf(optText) < 0) {
           body = '【共用选项】\n' + optText + '\n\n' + body;
@@ -7773,7 +7779,7 @@ function findSharedStem(sourceText, firstSubText) {
     const p = stripLineDecor(paras[i]);
     if (!/共用/.test(p)) continue;
     if (/^\d{1,3}\s*[、．.．)）]/.test(p)) continue;      // 题头行"47.（共用选项题，5分）"不算题干
-    if (/^[A-F]\s*[.．、)）]/.test(p)) continue;          // 选项行
+    if (/^[A-Z]\s*[.．、)）]/.test(p)) continue;          // 选项行
     if (p.length > best.length) best = p;
   }
   return best;
@@ -7968,7 +7974,7 @@ function sharedGroupSnippet(text, item) {
   let back = 0;
   while (start - 1 >= 0 && back < 14) {
     const prev = stripLineDecor(paras[start - 1]);
-    const isOpt = /^[A-F]\s*[.．、)）]/.test(prev);
+    const isOpt = /^[A-Z]\s*[.．、)）]/.test(prev);
     const isNote = /共用|备选答案/.test(prev);
     if (!isOpt && !isNote) break;
     if (scan.isStart(start - 1) && !/共用/.test(prev)) break;
@@ -8009,7 +8015,7 @@ function verifyExtracted(item, sourceText) {
     if ((item.options || []).length < 2) issues.push('选项不足 2 个');
     (item.options || []).forEach((o, i) => {
       const n = normalizeForMatch(o);
-      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEF'[i] + ' 在原文中找不到');
+      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + ' 在原文中找不到');
     });
     return { ok: issues.length === 0, issues };
   }
@@ -8028,7 +8034,7 @@ function verifyExtracted(item, sourceText) {
     if ((item.options || []).length < 2) issues.push('选项不足 2 个');
     (item.options || []).forEach((o, i) => {
       const n = normalizeForMatch(o);
-      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEF'[i] + ' 在原文中找不到');
+      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + ' 在原文中找不到');
     });
   }
 
@@ -8156,11 +8162,11 @@ function parseExtractResult(result, sourceText, chunkIndex, chunkText) {
         if (JUDGE_TRUE.includes(up)) item.answer = '正确';
         else if (JUDGE_FALSE.includes(up)) item.answer = '错误';
         else { item.needsAnswer = true; item.issues.push('判断题答案无法识别：' + ans); }
-      } else if (/^[A-F]$/.test(lettersOnly)) {
+      } else if (/^[A-Z]$/.test(lettersOnly)) {
         const idx = lettersOnly.charCodeAt(0) - 65;
         if (idx >= 0 && idx < item.options.length) item.answer = item.options[idx];
         else { item.needsAnswer = true; item.issues.push('答案是字母 ' + ans + '，但对不上选项'); }
-      } else if (/^[A-F]{2,}$/.test(lettersOnly)) {
+      } else if (/^[A-Z]{2,}$/.test(lettersOnly) && lettersOnly.split('').every(l => l.charCodeAt(0) - 65 < item.options.length)) {
         // 多选题：答案是一串字母（如 ABC / A、C），映射成各选项原文
         const letters = lettersOnly.split('');
         const texts = letters.map(l => item.options[l.charCodeAt(0) - 65]).filter(Boolean);
@@ -8611,7 +8617,7 @@ function renderExtractItem(it, idx) {
   const checked = it._checked !== false;
   const isGroup = Array.isArray(it.subs) && it.subs.length > 0;
   const cls = exIsRisk(it) ? 'ex-warn' : (it.ok && !it.needsAnswer ? 'ex-ok' : 'ex-pending');
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   let optHtml = '';
   if (it.type === 'choice') {
     optHtml = (it.options || []).map((o, i) => `
@@ -8640,7 +8646,7 @@ function renderExtractItem(it, idx) {
   } else {
     ansHtml = `
           <input type="text" value="${escapeHtml(it.answer)}" data-id="${it.id}" data-field="answer" oninput="exEdit(this)" onchange="exEditAnswer(this)"
-                 placeholder="${it.type === 'choice' ? '答案：填选项原文，或 A/B/C/D（多选填 ABC）' : '答案'}">
+                 placeholder="${it.type === 'choice' ? '答案：填选项原文，或 A/B/C…（多选填 ABC）' : '答案'}">
           <input type="text" value="${escapeHtml(it.explanation)}" data-id="${it.id}" data-field="explanation" oninput="exEdit(this)" placeholder="解析（可空）">`;
   }
 
@@ -8721,7 +8727,7 @@ function exEdit(el) {
     it.answer = el.value;
     it.needsAnswer = !el.value.trim();
     const letters = el.value.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-    it.multi = /^[A-F]{2,}$/.test(letters) || /[；;]/.test(el.value);
+    it.multi = (/^[A-Z]{2,}$/.test(letters) && letters.split('').every(l => l.charCodeAt(0) - 65 < (it.options || []).length)) || /[；;]/.test(el.value);
   }
   else if (field === 'explanation') it.explanation = el.value;
   else if (field === 'sub_text') { if (it.subs[subIdx]) it.subs[subIdx].text = el.value; }
@@ -8757,7 +8763,7 @@ function exEditAnswer(el) {
   const it = _extractState.items.find(x => x.id === id);
   if (!it || it.type !== 'choice' || it.judge) return;
   const letters = String(el.value || '').replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-  if (!/^[A-F]+$/.test(letters)) return;
+  if (!/^[A-Z]+$/.test(letters)) return;
   const texts = letters.split('').map(l => it.options[l.charCodeAt(0) - 65]).filter(Boolean);
   if (texts.length !== letters.length || !texts.length) return;
   it.answer = texts.join('；');
@@ -8778,7 +8784,7 @@ function exEditSubAnswer(el) {
   const s = it && Array.isArray(it.subs) && it.subs[i];
   if (!s) return;
   const letters = String(el.value || '').replace(/[\s,，、；;．.\-()（）]/g, '').toUpperCase();
-  if (!/^[A-F]$/.test(letters)) return;
+  if (!/^[A-Z]$/.test(letters)) return;
   const t = (it.options || [])[letters.charCodeAt(0) - 65];
   if (!t) return;
   s.answer = t;
@@ -9511,7 +9517,7 @@ function questionBodyHtml(q, o) {
   const opt = o || {};
   const ns = opt.ns || 'drill';
   const exam = opt.mode === 'exam';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const typeLabel = questionTypeLabel(q.type, q);
   const shared = q.type === 'choice' && isSharedGroup(q);
   const cloze = q.type === 'choice' && isClozeGroup(q);
@@ -10219,7 +10225,7 @@ function examFullScore(q) {
 function examScoreQuestion(q, ans) {
   const a = ans || {};
   const full = examFullScore(q);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const out = { earned: 0, full, tier: 'wrong', auto: true, note: '' };
 
   if (q.type === 'choice' && isClozeGroup(q)) {
@@ -10308,7 +10314,7 @@ function examAnswerEmpty(a, q) {
 }
 
 function examAnswerText(q, a) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const ans = a || {};
   if (q.type === 'choice' && isClozeGroup(q)) {
     return (q.subs || []).map((s, i) => {
@@ -10490,7 +10496,7 @@ function examRestoreAnswer() {
   const q = st.list[st.idx].q;
   const a = st.answers[q.id];
   if (!a) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   if (q.type === 'choice' && (isSharedGroup(q) || isClozeGroup(q))) {
     (a.shared || []).forEach((idx, i) => {
       if (idx < 0) return;
@@ -10555,7 +10561,7 @@ function examPickShared(subIdx, letter) {
   const already = btn.classList.contains('selected');
   row.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
   if (!already) btn.classList.add('selected');
-  a.shared[subIdx] = already ? -1 : 'ABCDEF'.indexOf(letter);
+  a.shared[subIdx] = already ? -1 : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
   renderExamSheet();
 }
 
@@ -10920,7 +10926,7 @@ function qaQuestionDigest(q) {
   const opts = (q.options || []).map(normOptionText);
   if (opts.length) {
     lines.push('【选项】');
-    opts.forEach((o, i) => lines.push('  ' + 'ABCDEF'[i] + '. ' + o));
+    opts.forEach((o, i) => lines.push('  ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + '. ' + o));
   }
   if (q.subs && q.subs.length) {
     lines.push('【小题】');
@@ -11377,7 +11383,7 @@ function paperShuffleView(q, rnd) {
     let t = normOptionText(raw);
     if (texts.indexOf(t) < 0) {
       const L = raw.toUpperCase();
-      if (/^[A-F]$/.test(L)) t = texts[L.charCodeAt(0) - 65] || '';
+      if (/^[A-Z]$/.test(L)) t = texts[L.charCodeAt(0) - 65] || '';
     }
     if (!t || texts.indexOf(t) < 0) return null;
     answerText = t;
@@ -11750,7 +11756,7 @@ function paperDelete(id) {
 function paperPrintHtml(items, o) {
   const opt = o || {};
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const list = (items || []).filter(x => x && x.q);
   const kps = opt.kps || [];
   const bank = opt.bank || {};
@@ -11825,7 +11831,7 @@ function paperPrintHtml(items, o) {
     }
     const raw = String(q.answer || '').trim();
     let idx = opts.indexOf(normOptionText(raw));
-    if (idx < 0 && /^[A-F]$/.test(raw.toUpperCase())) idx = raw.toUpperCase().charCodeAt(0) - 65;
+    if (idx < 0 && /^[A-Z]$/.test(raw.toUpperCase())) idx = raw.toUpperCase().charCodeAt(0) - 65;
     if (idx >= 0 && opts[idx] !== undefined) return letters[idx] + '．' + esc(opts[idx]);
     return esc(raw || '（原文没给答案）');
   };

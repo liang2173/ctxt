@@ -327,7 +327,7 @@ function locateAnchor(text, anchor, from, noFallback) {
     const afterHead = /^\s*(?:\d{1,3}\s*[、．.．)）]\s*[（(][^）)）]{1,24}[)）]|【[^】]{1,12}】)\s*$/.test(before);
     const lineEnd = text.indexOf('\n', hit);
     const line = text.slice(hit, lineEnd < 0 ? text.length : lineEnd).trim();
-    const isOptionOrAnswer = /^[A-F]\s*[.．、)）]/.test(line) || /^(正确答案|参考答案|答案解析|答案)/.test(line);
+    const isOptionOrAnswer = /^[A-Z]\s*[.．、)）]/.test(line) || /^(正确答案|参考答案|答案解析|答案)/.test(line);
     if ((atLineStart || afterHead) && !isOptionOrAnswer) return hit;
     i = hit + 1;
   }
@@ -381,7 +381,7 @@ function extendSharedStart(text, start) {
     const prevStart = text.lastIndexOf('\n', prevEnd - 1) + 1;
     const bare = stripLineDecor(text.slice(prevStart, prevEnd)).trim();
     if (EXTRACT_QHEAD_RE.test(bare)) { best = prevStart; break; }
-    const isOpt = /^[A-F]\s*[.．、)）]/.test(bare);
+    const isOpt = /^[A-Z]\s*[.．、)）]/.test(bare);
     const isNote = /共用|备选答案/.test(bare);
     if (isOpt || isNote || !bare) { cur = prevStart; best = cur; continue; }
     break;
@@ -446,7 +446,7 @@ function buildStructurePlan(text, scan, maxLen) {
       const oi = locateAnchor(text, b.optionsAnchor, prevStart, true);
       if (oi >= 0 && oi < b.start) {
         const optText = text.slice(blockStartAt(text, oi), b.start).trim();
-        const looksLikeOptions = /(^|\n)\s*[A-F]\s*[.．、)）]/.test(optText);
+        const looksLikeOptions = /(^|\n)\s*[A-Z]\s*[.．、)）]/.test(optText);
         const hasHead = optText.split('\n').some(l => EXTRACT_QHEAD_RE.test(stripLineDecor(l)));
         if (optText && optText.length <= 300 && looksLikeOptions && !hasHead && body.indexOf(optText) < 0) {
           body = '【共用选项】\n' + optText + '\n\n' + body;
@@ -540,7 +540,7 @@ function findSharedStem(sourceText, firstSubText) {
     const p = stripLineDecor(paras[i]);
     if (!/共用/.test(p)) continue;
     if (/^\d{1,3}\s*[、．.．)）]/.test(p)) continue;      // 题头行"47.（共用选项题，5分）"不算题干
-    if (/^[A-F]\s*[.．、)）]/.test(p)) continue;          // 选项行
+    if (/^[A-Z]\s*[.．、)）]/.test(p)) continue;          // 选项行
     if (p.length > best.length) best = p;
   }
   return best;
@@ -735,7 +735,7 @@ function sharedGroupSnippet(text, item) {
   let back = 0;
   while (start - 1 >= 0 && back < 14) {
     const prev = stripLineDecor(paras[start - 1]);
-    const isOpt = /^[A-F]\s*[.．、)）]/.test(prev);
+    const isOpt = /^[A-Z]\s*[.．、)）]/.test(prev);
     const isNote = /共用|备选答案/.test(prev);
     if (!isOpt && !isNote) break;
     if (scan.isStart(start - 1) && !/共用/.test(prev)) break;
@@ -776,7 +776,7 @@ function verifyExtracted(item, sourceText) {
     if ((item.options || []).length < 2) issues.push('选项不足 2 个');
     (item.options || []).forEach((o, i) => {
       const n = normalizeForMatch(o);
-      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEF'[i] + ' 在原文中找不到');
+      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + ' 在原文中找不到');
     });
     return { ok: issues.length === 0, issues };
   }
@@ -795,7 +795,7 @@ function verifyExtracted(item, sourceText) {
     if ((item.options || []).length < 2) issues.push('选项不足 2 个');
     (item.options || []).forEach((o, i) => {
       const n = normalizeForMatch(o);
-      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEF'[i] + ' 在原文中找不到');
+      if (n && !src.includes(n)) issues.push('选项 ' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] + ' 在原文中找不到');
     });
   }
 
@@ -923,11 +923,11 @@ function parseExtractResult(result, sourceText, chunkIndex, chunkText) {
         if (JUDGE_TRUE.includes(up)) item.answer = '正确';
         else if (JUDGE_FALSE.includes(up)) item.answer = '错误';
         else { item.needsAnswer = true; item.issues.push('判断题答案无法识别：' + ans); }
-      } else if (/^[A-F]$/.test(lettersOnly)) {
+      } else if (/^[A-Z]$/.test(lettersOnly)) {
         const idx = lettersOnly.charCodeAt(0) - 65;
         if (idx >= 0 && idx < item.options.length) item.answer = item.options[idx];
         else { item.needsAnswer = true; item.issues.push('答案是字母 ' + ans + '，但对不上选项'); }
-      } else if (/^[A-F]{2,}$/.test(lettersOnly)) {
+      } else if (/^[A-Z]{2,}$/.test(lettersOnly) && lettersOnly.split('').every(l => l.charCodeAt(0) - 65 < item.options.length)) {
         // 多选题：答案是一串字母（如 ABC / A、C），映射成各选项原文
         const letters = lettersOnly.split('');
         const texts = letters.map(l => item.options[l.charCodeAt(0) - 65]).filter(Boolean);
@@ -1378,7 +1378,7 @@ function renderExtractItem(it, idx) {
   const checked = it._checked !== false;
   const isGroup = Array.isArray(it.subs) && it.subs.length > 0;
   const cls = exIsRisk(it) ? 'ex-warn' : (it.ok && !it.needsAnswer ? 'ex-ok' : 'ex-pending');
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   let optHtml = '';
   if (it.type === 'choice') {
     optHtml = (it.options || []).map((o, i) => `
@@ -1407,7 +1407,7 @@ function renderExtractItem(it, idx) {
   } else {
     ansHtml = `
           <input type="text" value="${escapeHtml(it.answer)}" data-id="${it.id}" data-field="answer" oninput="exEdit(this)" onchange="exEditAnswer(this)"
-                 placeholder="${it.type === 'choice' ? '答案：填选项原文，或 A/B/C/D（多选填 ABC）' : '答案'}">
+                 placeholder="${it.type === 'choice' ? '答案：填选项原文，或 A/B/C…（多选填 ABC）' : '答案'}">
           <input type="text" value="${escapeHtml(it.explanation)}" data-id="${it.id}" data-field="explanation" oninput="exEdit(this)" placeholder="解析（可空）">`;
   }
 
@@ -1488,7 +1488,7 @@ function exEdit(el) {
     it.answer = el.value;
     it.needsAnswer = !el.value.trim();
     const letters = el.value.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-    it.multi = /^[A-F]{2,}$/.test(letters) || /[；;]/.test(el.value);
+    it.multi = (/^[A-Z]{2,}$/.test(letters) && letters.split('').every(l => l.charCodeAt(0) - 65 < (it.options || []).length)) || /[；;]/.test(el.value);
   }
   else if (field === 'explanation') it.explanation = el.value;
   else if (field === 'sub_text') { if (it.subs[subIdx]) it.subs[subIdx].text = el.value; }
@@ -1524,7 +1524,7 @@ function exEditAnswer(el) {
   const it = _extractState.items.find(x => x.id === id);
   if (!it || it.type !== 'choice' || it.judge) return;
   const letters = String(el.value || '').replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-  if (!/^[A-F]+$/.test(letters)) return;
+  if (!/^[A-Z]+$/.test(letters)) return;
   const texts = letters.split('').map(l => it.options[l.charCodeAt(0) - 65]).filter(Boolean);
   if (texts.length !== letters.length || !texts.length) return;
   it.answer = texts.join('；');
@@ -1545,7 +1545,7 @@ function exEditSubAnswer(el) {
   const s = it && Array.isArray(it.subs) && it.subs[i];
   if (!s) return;
   const letters = String(el.value || '').replace(/[\s,，、；;．.\-()（）]/g, '').toUpperCase();
-  if (!/^[A-F]$/.test(letters)) return;
+  if (!/^[A-Z]$/.test(letters)) return;
   const t = (it.options || [])[letters.charCodeAt(0) - 65];
   if (!t) return;
   s.answer = t;

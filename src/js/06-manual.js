@@ -9,11 +9,11 @@ function parseManualText(text, groupSize) {
     const line = lines[i];
 
     // Check for choice question
-    if (!line.match(/^[A-Fa-f][\.．\、\)）]\s/) && !line.match(/^答案\s*[:：]/i)) {
+    if (!line.match(/^[A-Za-z][\.．\、\)）]\s/) && !line.match(/^答案\s*[:：]/i)) {
       const qLine = line;
       const options = [];
       i++;
-      while (i < lines.length && lines[i].match(/^[A-Fa-f][\.．\、\)）]\s/)) {
+      while (i < lines.length && lines[i].match(/^[A-Za-z][\.．\、\)）]\s/)) {
         options.push(lines[i]);
         i++;
       }

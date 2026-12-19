@@ -137,7 +137,7 @@ function paperShuffleView(q, rnd) {
     let t = normOptionText(raw);
     if (texts.indexOf(t) < 0) {
       const L = raw.toUpperCase();
-      if (/^[A-F]$/.test(L)) t = texts[L.charCodeAt(0) - 65] || '';
+      if (/^[A-Z]$/.test(L)) t = texts[L.charCodeAt(0) - 65] || '';
     }
     if (!t || texts.indexOf(t) < 0) return null;
     answerText = t;
@@ -510,7 +510,7 @@ function paperDelete(id) {
 function paperPrintHtml(items, o) {
   const opt = o || {};
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const list = (items || []).filter(x => x && x.q);
   const kps = opt.kps || [];
   const bank = opt.bank || {};
@@ -585,7 +585,7 @@ function paperPrintHtml(items, o) {
     }
     const raw = String(q.answer || '').trim();
     let idx = opts.indexOf(normOptionText(raw));
-    if (idx < 0 && /^[A-F]$/.test(raw.toUpperCase())) idx = raw.toUpperCase().charCodeAt(0) - 65;
+    if (idx < 0 && /^[A-Z]$/.test(raw.toUpperCase())) idx = raw.toUpperCase().charCodeAt(0) - 65;
     if (idx >= 0 && opts[idx] !== undefined) return letters[idx] + '．' + esc(opts[idx]);
     return esc(raw || '（原文没给答案）');
   };

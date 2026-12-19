@@ -216,6 +216,8 @@ test('选项去字母前缀', () => {
   assert.equal(normOptionText('B、选项乙'), '选项乙');
   assert.equal(normOptionText('E. 选项戊'), '选项戊');
   assert.equal(normOptionText('F．选项己'), '选项己');
+  assert.equal(normOptionText('G. 选项庚'), '选项庚');
+  assert.equal(normOptionText('Z、选项癸'), '选项癸');
 });
 test('选项答案归一 + 剔不合格题 + 补关键词', () => {
   const kps = [{
@@ -981,6 +983,8 @@ test('多选题判定：标记 / 字母串 / 分号连接都能认', () => {
   assert.equal(isMultiQuestion({ type: 'choice', options: opts, answer: '甲' }), false);
   assert.equal(isMultiQuestion({ type: 'choice', options: opts, answer: 'A' }), false);
   assert.equal(isMultiQuestion({ type: 'choice', judge: true, options: ['正确', '错误'], answer: '正确' }), false);
+  assert.equal(isMultiQuestion({ type: 'choice', options: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], answer: 'AH' }), true);
+  assert.equal(isMultiQuestion({ type: 'choice', options: ['正确', '错误'], answer: 'TRUE' }), false);
 });
 
 test('多选答案归一：字母串 / 顿号 / 选项原文都能落到选项上', () => {

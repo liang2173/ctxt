@@ -44,7 +44,7 @@ function questionBodyHtml(q, o) {
   const opt = o || {};
   const ns = opt.ns || 'drill';
   const exam = opt.mode === 'exam';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const typeLabel = questionTypeLabel(q.type, q);
   const shared = q.type === 'choice' && isSharedGroup(q);
   const cloze = q.type === 'choice' && isClozeGroup(q);
@@ -752,7 +752,7 @@ function examFullScore(q) {
 function examScoreQuestion(q, ans) {
   const a = ans || {};
   const full = examFullScore(q);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const out = { earned: 0, full, tier: 'wrong', auto: true, note: '' };
 
   if (q.type === 'choice' && isClozeGroup(q)) {
@@ -841,7 +841,7 @@ function examAnswerEmpty(a, q) {
 }
 
 function examAnswerText(q, a) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const ans = a || {};
   if (q.type === 'choice' && isClozeGroup(q)) {
     return (q.subs || []).map((s, i) => {
@@ -1023,7 +1023,7 @@ function examRestoreAnswer() {
   const q = st.list[st.idx].q;
   const a = st.answers[q.id];
   if (!a) return;
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   if (q.type === 'choice' && (isSharedGroup(q) || isClozeGroup(q))) {
     (a.shared || []).forEach((idx, i) => {
       if (idx < 0) return;
@@ -1088,7 +1088,7 @@ function examPickShared(subIdx, letter) {
   const already = btn.classList.contains('selected');
   row.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
   if (!already) btn.classList.add('selected');
-  a.shared[subIdx] = already ? -1 : 'ABCDEF'.indexOf(letter);
+  a.shared[subIdx] = already ? -1 : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
   renderExamSheet();
 }
 

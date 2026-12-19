@@ -23,7 +23,7 @@ const SYSTEM_PROMPT = `你是记忆刷题系统的出题器。用户每次只给
 ## 干扰项
 - 优先用我给出的其他知识点主题里真实存在的概念做干扰项；不够时用同一学科、同一颗粒度的真实概念。
 - 禁止跨学科硬凑（例如遥感题里出现地图投影参数、属性表字段）。
-- 干扰项与正确项同类同粒度，不能一眼排除；四个选项互斥、不重复。
+- 干扰项与正确项同类同粒度，不能一眼排除；选项之间互斥、不重复。
 - 不要在题干或解析里用 ABCD 指代选项。
 
 ## 出题禁区
@@ -690,7 +690,7 @@ function parseAIResult(aiResult) {
 // 5.5 生成后质检：修正常见错误，剔除不合格题目
 // ──────────────────────────────────────
 function normOptionText(s) {
-  return String(s == null ? '' : s).replace(/^[A-Fa-f][\.．、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(s == null ? '' : s).replace(/^[A-Za-z][\.．、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
 }
 
 function dedupeBy(arr, keyFn) {
@@ -721,16 +721,16 @@ function validateAndRepair(kps) {
     if (!kp || !kp.content || kp.content.trim().length < 6) { stats.kpDropped++; return; }
     if (!kp.questions) kp.questions = { choice: [], fill_blank: [], short_answer: [] };
 
-    // 选择题：选项去字母前缀，答案归一到选项原文；2–4 个选项才算合格
+    // 选择题：选项去字母前缀，答案归一到选项原文；2–26 个选项（A–Z）才算合格
     const beforeC = (kp.questions.choice || []).length;
     kp.questions.choice = dedupeBy((kp.questions.choice || []).map(q => {
       let opts = dedupeBy((q.options || []).map(normOptionText).filter(Boolean), o => o.replace(/\s+/g, ''));
-      if (opts.length > 4) opts = opts.slice(0, 4);
+      if (opts.length > 26) opts = opts.slice(0, 26);
       if (opts.length < 2) return null;
       const ans = normOptionText(q.answer);
       let idx = opts.findIndex(o => o === ans);
       if (idx === -1) idx = opts.findIndex(o => o.replace(/\s+/g, '') === ans.replace(/\s+/g, ''));
-      if (idx === -1 && /^[A-Fa-f]$/.test(ans)) {
+      if (idx === -1 && /^[A-Za-z]$/.test(ans)) {
         const i = ans.toUpperCase().charCodeAt(0) - 65;
         if (i >= 0 && i < opts.length) idx = i;
       }

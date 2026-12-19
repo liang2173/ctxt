@@ -69,7 +69,12 @@ function isMultiQuestion(q) {
   if (!q || q.type !== 'choice' || q.judge) return false;
   if (q.multi) return true;
   const a = String(q.answer || '').trim();
-  if (/^[A-Fa-f]{2,}$/.test(a.replace(/[\s,，、；;．.\-]/g, ''))) return true;   // "ABC" / "A、C"
+  const letters = a.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
+  if (/^[A-Z]{2,}$/.test(letters)) {
+    const n = (q.options || []).length;
+    const idxs = letters.split('').map(l => l.charCodeAt(0) - 65);
+    if (idxs.every(i => i >= 0 && i < n) && new Set(idxs).size >= 2) return true;
+  }
   if (a && /[；;]/.test(a) && (q.options || []).length > 1) return true;          // 多个选项原文用；连接
   return false;
 }
@@ -81,8 +86,9 @@ function multiAnswerTexts(q) {
   const a = String(q.answer || '').trim();
   if (!a) return [];
   const letters = a.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-  if (/^[A-F]+$/.test(letters)) {
-    return letters.split('').map(l => opts[l.charCodeAt(0) - 65]).filter(Boolean);
+  if (/^[A-Z]+$/.test(letters)) {
+    const idxs = letters.split('').map(l => l.charCodeAt(0) - 65);
+    if (idxs.every(i => i >= 0 && i < opts.length)) return idxs.map(i => opts[i]).filter(Boolean);
   }
   const parts = a.split(/[；;、,，]/).map(s => s.trim()).filter(Boolean);
   const hits = [];
@@ -115,7 +121,7 @@ function gradeMulti(pickedTexts, correctTexts) {
 // 多选答案的字母写法（用于回显"正确答案：A、C"）
 function answerLettersOf(q, correctTexts) {
   const opts = (q.options || []).map(normOptionText);
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   return (correctTexts || []).map(t => {
     const i = opts.findIndex(o => normalizeForMatch(o) === normalizeForMatch(t));
     return i >= 0 ? letters[i] : '';
@@ -144,7 +150,7 @@ function clozeSubAnswerIdx(sub) {
   const opts = ((sub && sub.options) || []).map(normOptionText);
   const raw = String((sub && sub.answer) || '').trim();
   if (!raw || !opts.length) return -1;
-  const lead = raw.match(/^[（(]?\s*([A-Fa-f])\b/);
+  const lead = raw.match(/^[（(]?\s*([A-Za-z])\b/);
   if (lead) {
     const i = lead[1].toUpperCase().charCodeAt(0) - 65;
     if (i >= 0 && i < opts.length) return i;
@@ -180,7 +186,7 @@ function gradeClozeGroup(q, pickedIdx) {
 
 // 题组式完型填空的答案汇总写法："(1)B (2)C …"（每空用的是它自己那组选项的字母）
 function clozeAnswerString(q) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   return ((q && q.subs) || []).map((s, i) => {
     const idx = clozeSubAnswerIdx(s);
     return (s.subNo || ('(' + (i + 1) + ')')) + (idx >= 0 ? letters[idx] : '?');
@@ -192,12 +198,12 @@ function sharedSubAnswerIdx(q, sub) {
   const opts = ((q && q.options) || []).map(normOptionText);
   const raw = String((sub && sub.answer) || '').trim();
   if (!raw || !opts.length) return -1;
-  const onlyLetter = raw.match(/^[（(]?\s*([A-Fa-f])\s*[)）]?\s*[.．、)）]?\s*$/);
+  const onlyLetter = raw.match(/^[（(]?\s*([A-Za-z])\s*[)）]?\s*[.．、)）]?\s*$/);
   if (onlyLetter) {
     const i = onlyLetter[1].toUpperCase().charCodeAt(0) - 65;
     return i >= 0 && i < opts.length ? i : -1;
   }
-  const leadLetter = raw.match(/^[（(]?\s*([A-Fa-f])\s*[)）]?\s*[.．、)）]\s*\S/);
+  const leadLetter = raw.match(/^[（(]?\s*([A-Za-z])\s*[)）]?\s*[.．、)）]\s*\S/);
   if (leadLetter) {
     const i = leadLetter[1].toUpperCase().charCodeAt(0) - 65;
     if (i >= 0 && i < opts.length) return i;
@@ -234,7 +240,7 @@ function gradeSharedGroup(q, pickedIdx) {
 
 // 整组答案的汇总写法："(1)A (2)B (3)C"，给题库查看器和导出用
 function sharedAnswerString(q) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const subs = (q && q.subs) || [];
   return subs.map((s, i) => {
     const idx = sharedSubAnswerIdx(q, s);
@@ -248,7 +254,7 @@ function parseSharedAnswerString(str, count) {
   const n = count || 0;
   if (!s) return [];
   const numbered = [];
-  const re = /[（(]?\s*(\d{1,3})\s*[)）]?\s*[:：]?\s*([A-Fa-f])(?![A-Za-z])/g;
+  const re = /[（(]?\s*(\d{1,3})\s*[)）]?\s*[:：]?\s*([A-Za-z])(?![A-Za-z])/g;
   let m;
   while ((m = re.exec(s))) numbered.push({ no: parseInt(m[1], 10), letter: m[2].toUpperCase() });
   if (numbered.length) {
@@ -257,7 +263,7 @@ function parseSharedAnswerString(str, count) {
     numbered.forEach(o => { if (o.no >= 1 && o.no <= arr.length) arr[o.no - 1] = o.letter; });
     return arr;
   }
-  const letters = s.replace(/[^A-Fa-f]/g, '').toUpperCase().split('');
+  const letters = s.replace(/[^A-Za-z]/g, '').toUpperCase().split('');
   return letters.slice(0, n || letters.length);
 }
 

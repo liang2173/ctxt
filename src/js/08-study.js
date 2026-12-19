@@ -205,10 +205,10 @@ function renderStudy() {
     optList.style.display = '';
     const multi = isMultiQuestion(q);
     // Strip letter prefixes and shuffle to avoid position-based false memory
-    const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.\、\)]\s*/, '').trim());
+    const stripped = q.options.map(opt => opt.replace(/^[A-Za-z][\.\、\)]\s*/, '').trim());
     // 主策略：内容匹配。AI 的 answer 字段可直接填选项文本（如"科林斯柱式"），
     // 程序通过文本比对定位正确选项，彻底消除字母协调出错的问题。
-    const answerContent = q.answer.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim();
+    const answerContent = q.answer.replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim();
     let correctIdx = stripped.findIndex(content => content === answerContent);
     // 兜底：字母匹配（兼容旧数据，answer 仅为单个字母如 "C"）
     if (correctIdx === -1) {
@@ -218,7 +218,7 @@ function renderStudy() {
     const correctContent = correctIdx >= 0 ? stripped[correctIdx] : null;
     const indices = stripped.map((_, i) => i);
     shuffle(indices);
-    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     const origLetters = letters;
     const letterMap = {}; // 原始字母 → 混排后字母，用于解析中的字母引用转换
     const shuffledToContent = {}; // 混排后字母 → 选项原文（用于纠正答案键时回写）
@@ -421,7 +421,7 @@ function renderSharedGroupStudy(q) {
   document.getElementById('qText').textContent = q.text;
   const optList = document.getElementById('optionsList');
   optList.style.display = '';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   // 共用选项整组打乱一次，小题答案跟着换字母（避免只记位置）
   const indices = opts.map((_, i) => i);
@@ -476,7 +476,7 @@ function submitSharedGroup(isForgot) {
   const g = gradeSharedGroup(q, q._sharedPicked || []);
   const tier = isForgot ? 'wrong' : g.tier;
   const isCorrect = tier === 'full';
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const newLetterOf = q._sharedNewLetterOf || {};
 
@@ -792,32 +792,32 @@ function translateChoiceExplanation(explanation, letterMap) {
   if (!explanation || !letterMap) return explanation;
   let result = explanation;
   // 选项A / 选项B / 选项C / 选项D
-  result = result.replace(/选项([A-Fa-f])/g, (_, letter) => {
+  result = result.replace(/选项([A-Za-z])/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return '选项' + (letterMap[upper] || upper);
   });
   // A选项 / B选项 / C选项 / D选项
-  result = result.replace(/([A-Fa-f])选项/g, (_, letter) => {
+  result = result.replace(/([A-Za-z])选项/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return (letterMap[upper] || upper) + '选项';
   });
   // 答案为A / 答案是A / 答案：A / 答案:A
-  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // 选A / 选择A
-  result = result.replace(/(选(?:择)?)\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(选(?:择)?)\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // A项 / 第A项
-  result = result.replace(/(第?)([A-Fa-f])项/g, (_, prefix, letter) => {
+  result = result.replace(/(第?)([A-Za-z])项/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper) + '项';
   });
   // 正确选项为A / 正确选项是A / 正确选项：A
-  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
+  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Za-z])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
@@ -1174,13 +1174,13 @@ function viewKPQuestions(kpId) {
         answerHtml = `
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;">
             <span class="ex-badge pending">待补答案</span>
-            <input type="text" id="qvAns-${q.id}" placeholder="${isShared ? '整组写法，如 (1)A (2)B (3)C' : t.key === 'choice' ? '填选项原文，或 A/B/C/D（多选填 ABC）' : '填答案'}"
+            <input type="text" id="qvAns-${q.id}" placeholder="${isShared ? '整组写法，如 (1)A (2)B (3)C' : t.key === 'choice' ? '填选项原文，或 A/B/C…（多选填 ABC）' : '填答案'}"
                    style="flex:1;min-width:160px;padding:6px 10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:.85rem;">
             <button class="btn btn-sm btn-primary" onclick="saveMissingAnswer('${kp.id}','${t.key}','${q.id}')">保存</button>
           </div>`;
       } else if (t.key === 'choice' && isClozeGroup(q)) {
         // 题组式完型填空：每个空各有一组选项，答案按自己的字母回显
-        const letters = 'ABCDEF';
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         answerHtml = (q.subs || []).map((s, i) => {
           const idx = clozeSubAnswerIdx(s);
           const no = s.subNo || ('(' + (i + 1) + ')');
@@ -1188,7 +1188,7 @@ function viewKPQuestions(kpId) {
             <span style="color:var(--success);">→ ${idx >= 0 ? letters[idx] + '（' + escapeHtml((s.options || [])[idx] || '') + '）' : '（未定）'}</span></div>`;
         }).join('');
       } else if (isShared) {
-        const letters = 'ABCDEF';
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         const opts = (q.options || []).map(normOptionText);
         const groupLine = `<div style="font-size:.82rem;margin-top:2px;color:var(--success);">整组答案：<strong>${escapeHtml(sharedAnswerString(q))}</strong></div>`;
         answerHtml = groupLine + (q.subs || []).map((s, i) => {
@@ -1203,7 +1203,7 @@ function viewKPQuestions(kpId) {
           const letters = answerLettersOf(q, texts);
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(letters.join('、'))}（${escapeHtml(texts.join('；'))}）</span>`;
         } else {
-          const ans = (q.answer || '').replace(/^[A-Fa-f][\.、\)]\s*/, '').trim();
+          const ans = (q.answer || '').replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim();
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(ans)}</span>`;
         }
       } else {
@@ -1219,7 +1219,7 @@ function viewKPQuestions(kpId) {
         ? `<span class="shared-note">🔗 共用选项题${q.shared.subNo ? ' · 小题 ' + escapeHtml(q.shared.subNo) : ''}${q.shared.groupSize ? ' · 共 ' + q.shared.groupSize + ' 小题' : ''}</span> `
         : '';
       const optHtml = t.key === 'choice' && (q.options || []).length
-        ? `<div style="font-size:.82rem;color:var(--text-secondary);margin-top:4px;">${(q.options || []).map((o, i) => `${'ABCDEF'[i] || ''}. ${escapeHtml(normOptionText(o))}`).join('　')}</div>`
+        ? `<div style="font-size:.82rem;color:var(--text-secondary);margin-top:4px;">${(q.options || []).map((o, i) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || ''}. ${escapeHtml(normOptionText(o))}`).join('　')}</div>`
         : '';
       questionsHtml += `
         <div class="qv-question">
@@ -1274,14 +1274,14 @@ function saveMissingAnswer(kpId, type, qId) {
       if (!arr.length || arr.some(x => !x)) { toast('要按小题顺序写全，例如 (1)A (2)B (3)C', 'error'); return; }
       // 字母换成共用选项的原文，和抽取入库时的写法保持一致
       q.subs.forEach((s, i) => {
-        const idx = 'ABCDEF'.indexOf(String(arr[i] || '').toUpperCase());
+        const idx = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(String(arr[i] || '').toUpperCase());
         s.answer = (idx >= 0 && opts[idx]) ? opts[idx] : arr[i];
       });
       q.answer = sharedAnswerString(q);
       q.multi = false;
     } else {
       const letters = val.replace(/[\s,，、；;．.\-]/g, '').toUpperCase();
-      if (/^[A-F]{2,}$/.test(letters)) {
+      if (/^[A-Z]{2,}$/.test(letters)) {
         // 多选题：填 ABC / A、C 这种字母串
         const texts = letters.split('').map(l => opts[l.charCodeAt(0) - 65]).filter(Boolean);
         if (texts.length !== letters.length) { toast('字母超出了选项范围', 'error'); return; }
@@ -1290,8 +1290,8 @@ function saveMissingAnswer(kpId, type, qId) {
       } else {
         const norm = normalizeForMatch(val);
         let hit = opts.find(o => normalizeForMatch(o) === norm);
-        if (!hit && /^[A-Fa-f]$/.test(val)) hit = opts[val.toUpperCase().charCodeAt(0) - 65];
-        if (!hit) { toast('答案要写选项原文，或填 A/B/C/D（多选填 ABC）', 'error'); return; }
+        if (!hit && /^[A-Za-z]$/.test(val)) hit = opts[val.toUpperCase().charCodeAt(0) - 65];
+        if (!hit) { toast('答案要写选项原文，或填 A/B/C…（多选填 ABC）', 'error'); return; }
         q.answer = hit;
         q.multi = false;
       }
@@ -1465,8 +1465,8 @@ function showAnswerCorrectionPanel(q, kp) {
   if (isSharedGroup(q)) { showSharedCorrectionPanel(q, kp); return; }
 
   // 去掉选项的字母前缀，展示纯文本
-  const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim());
-  const letters = 'ABCDEF';
+  const stripped = q.options.map(opt => opt.replace(/^[A-Za-z][\.．\、\)）]\s*/, '').trim());
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   // 替换反馈内容和操作区，展示纠正面板
   const fb = document.getElementById('feedback');
@@ -1504,7 +1504,7 @@ function applyAnswerCorrection(q, kp, correctContent) {
 
 // 共用选项题纠错：每个小题一个下拉，改完保存
 function showSharedCorrectionPanel(q, kp) {
-  const letters = 'ABCDEF';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const opts = (q.options || []).map(normOptionText);
   const fb = document.getElementById('feedback');
   fb.className = 'feedback show';
