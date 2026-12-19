@@ -145,8 +145,12 @@ const src = [
   fn('17-qa.js', 'qaCacheOf'),
   fn('17-qa.js', 'qaChatSlice'),
   read('18-paper.js').match(/const PAPER_KINDS = \[[\s\S]*?\];/)[0],
+  read('18-paper.js').match(/const PAPER_DEFAULT_QUOTA = [^\n]+;/)[0],
+  read('18-paper.js').match(/const PAPER_DEFAULT_SCORE = [^\n]+;/)[0],
   fn('18-paper.js', 'paperKindOf'),
   fn('18-paper.js', 'paperQuotaTotal'),
+  fn('18-paper.js', 'paperKindCounts'),
+  fn('18-paper.js', 'paperKindScoreDefault'),
   fn('18-paper.js', 'paperWeight'),
   fn('18-paper.js', 'paperWeightedOne'),
   fn('18-paper.js', 'paperShuffleArr'),
@@ -179,7 +183,7 @@ const {
   jsonTypeKind, parseBlanksFromAnswer, normalizeQuestionItem, parseQuestionJSON, agentPromptText, examFullScore, examScoreQuestion,
   buildJSONQuestion, jsonHasKnowledge, jsonKnowledgeGroups, jsonKnowledgeGroupCount, buildJSONKP, buildJSONKPs,
   examSelfRatio, examSelfTierByRatio, qaFingerprint, qaCacheOf, qaChatSlice,
-  paperKindOf, paperQuotaTotal, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView,
+  paperKindOf, paperQuotaTotal, paperKindCounts, paperKindScoreDefault, paperWeight, paperWeightedOne, paperShuffleArr, paperPick, paperShuffleView,
   paperPrintHtml
 } = ctx;
 
@@ -1863,6 +1867,44 @@ test('按题型配额抽题：各类数量按配额来，某类不够就少给',
   assert.equal(kinds.filter(k => k === 'single').length, 3);
   assert.equal(kinds.filter(k => k === 'fill').length, 1);
   assert.equal(kinds.filter(k => k === 'short').length, 1, '简答只有 1 道，不能凭空多出');
+  assert.equal(kinds.join(','), 'single,single,single,fill,short', '默认按题型固定顺序');
+});
+
+test('题型统计与默认分值：按题型计数、同分沿用、混分用默认', () => {
+  const counts = paperKindCounts(makePool());
+  assert.equal(counts.single, 10);
+  assert.equal(counts.multi, 0);
+  assert.equal(counts.fill, 2);
+  assert.equal(counts.short, 1);
+  const same = [
+    { kpId: 'k', type: 'fill_blank', q: { id: 'x1', type: 'fill_blank', score: 4, answer: 'a' } },
+    { kpId: 'k', type: 'fill_blank', q: { id: 'x2', type: 'fill_blank', score: 4, answer: 'b' } }
+  ];
+  assert.equal(paperKindScoreDefault(same, 'fill'), 4);
+  assert.equal(paperKindScoreDefault(makePool(), 'single'), 1);
+  const mixed = same.concat([{ kpId: 'k', type: 'fill_blank', q: { id: 'x3', type: 'fill_blank', score: 6, answer: 'c' } }]);
+  assert.equal(paperKindScoreDefault(mixed, 'fill'), 2);
+});
+
+test('抽题默认按题型固定顺序，显式 shuffle 才乱序', () => {
+  const rank = k => ['single', 'multi', 'fill', 'short'].indexOf(k);
+  const fixed = paperPick(makePool(), { count: 99, weight: 'flat' }, seeded(3));
+  const ranks = fixed.map(x => rank(paperKindOf(x.q)));
+  assert.deepEqual(ranks, ranks.slice().sort((a, b) => a - b), '单选→多选/题组→填空→简答');
+  const shuffled = paperPick(makePool(), { count: 99, weight: 'flat', shuffle: true }, seeded(3));
+  assert.equal(shuffled.length, 13);
+  assert.ok(shuffled.map(x => rank(paperKindOf(x.q))).some((v, i, a) => i > 0 && v < a[i - 1]), 'shuffle=true 应打乱题型顺序');
+});
+
+test('选项乱序：草稿按保存的选项顺序恢复同一排列', () => {
+  const q = { id: 'q-order', type: 'choice', text: '题干', options: ['甲', '乙', '丙', '丁'], answer: 'B' };
+  const v1 = paperShuffleView(q, seeded(2));
+  assert.ok(v1 && Array.isArray(v1._optOrder));
+  const v2 = paperShuffleView(q, seeded(99), v1._optOrder);
+  assert.ok(v2);
+  assert.deepEqual(v2.options, v1.options);
+  assert.deepEqual(v2._optOrder, v1._optOrder);
+  assert.equal(v2.answer, v1.answer);
 });
 
 test('抽题权重：没做过的权重大于做错的，做错大于做对过', () => {

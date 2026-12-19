@@ -928,13 +928,19 @@ function showExamResultCard() {
 }
 
 function exitExam() {
-  if (examState && examState.timer) clearInterval(examState.timer);
+  const st = examState;
+  if (st && st.paper && !st.submitted) {
+    try { if (document.getElementById('examBody')) examSaveInput(); } catch (e) {}
+    if (typeof paperSaveDraft === 'function') paperSaveDraft();
+  }
+  if (st && st.timer) clearInterval(st.timer);
   examState = null;
   document.getElementById('examCard').style.display = 'none';
   document.getElementById('examResult').style.display = 'none';
   document.getElementById('drillListCard').style.display = '';
   renderDrillList();
   renderPaperHist();
+  if (st && st.paper && !st.submitted) toast('已保存随机卷草稿，可在列表里继续作答', 'info');
 }
 
 function examFmtTime(sec) {
@@ -973,7 +979,7 @@ function renderExamQuestion() {
   const q = cur.q;
   const answered = st.list.filter(x => !examAnswerEmpty(st.answers[x.q.id], x.q)).length;
   const headName = st.paper
-    ? '🎲 随机卷'
+    ? '🎲 ' + escapeHtml(st.paper.title || (st.paper.cfg && st.paper.cfg.title) || '随机卷')
     : escapeHtml((kp && kp.content) || '练习组');
 
   document.getElementById('examHead').innerHTML = `
@@ -982,8 +988,9 @@ function renderExamQuestion() {
         <strong class="exam-kp-name">${headName}</strong><span class="exam-kp-sep"> · </span>第 ${st.idx + 1}/${st.list.length} 题<span class="exam-answered"> · 已答 ${answered}/${st.list.length}</span>
         · ⏱ <span id="examTimer">${examTimerText()}</span>
       </div>
-      <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+      <span class="exam-head-btns" style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;">
         ${st.paper ? `<button class="btn btn-sm btn-ghost" onclick="paperPrintWindow(false)" title="按这份卷子的题序和选项顺序打印空白卷，可用纸笔作答">🖨 打印空白卷</button>` : ''}
+        <button class="btn btn-sm btn-primary" onclick="examSubmit()">交卷</button>
         <button class="btn btn-sm btn-ghost" onclick="exitExam()">退出（不交卷）</button>
       </span>
     </div>`;
@@ -994,8 +1001,7 @@ function renderExamQuestion() {
   const last = st.idx >= st.list.length - 1;
   document.getElementById('examNav').innerHTML = `
     <button class="btn btn-ghost" onclick="examPrev()" ${st.idx === 0 ? 'disabled' : ''}>← 上一题</button>
-    <button class="btn" onclick="examNext()" ${last ? 'disabled' : ''}>下一题 →</button>
-    <button class="btn btn-primary" onclick="examSubmit()">交卷</button>`;
+    <button class="btn" onclick="examNext()" ${last ? 'disabled' : ''}>下一题 →</button>`;
 
   document.getElementById('examSheet').innerHTML = st.list.map((x, i) => {
     const done = !examAnswerEmpty(st.answers[x.q.id], x.q);
@@ -1060,6 +1066,7 @@ function examChoose(letter) {
     b.classList.toggle('selected', b.getAttribute('data-letter') === letter);
   });
   renderExamSheet();
+  if (typeof paperScheduleDraftSave === 'function') paperScheduleDraftSave();
 }
 
 function examToggle(letter) {
@@ -1073,6 +1080,7 @@ function examToggle(letter) {
   const b = document.querySelector('#examBody .option-btn[data-letter="' + letter + '"]');
   if (b) b.classList.toggle('selected', i < 0);
   renderExamSheet();
+  if (typeof paperScheduleDraftSave === 'function') paperScheduleDraftSave();
 }
 
 function examPickShared(subIdx, letter) {
@@ -1090,6 +1098,7 @@ function examPickShared(subIdx, letter) {
   if (!already) btn.classList.add('selected');
   a.shared[subIdx] = already ? -1 : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(letter);
   renderExamSheet();
+  if (typeof paperScheduleDraftSave === 'function') paperScheduleDraftSave();
 }
 
 function examSaveInput() {
@@ -1109,6 +1118,7 @@ function examSaveInput() {
     a.text = el ? el.value : '';
   }
   renderExamSheet();
+  if (typeof paperScheduleDraftSave === 'function') paperScheduleDraftSave();
 }
 
 function renderExamSheet() {
@@ -1134,6 +1144,7 @@ function examJump(i) {
   if (i < 0 || i >= st.list.length) return;
   st.idx = i;
   renderExamQuestion();
+  if (typeof paperScheduleDraftSave === 'function') paperScheduleDraftSave();
 }
 
 function examPrev() { const st = examState; if (st) examJump(st.idx - 1); }
@@ -1167,8 +1178,10 @@ function examSubmit(force) {
     totalFull: rows.reduce((s, r) => s + r.sc.full, 0),
     selfPending: rows.filter(r => !r.sc.auto).length
   };
-  if (st.paper) paperSaveResult(st.paper, st.result);
-  else if (kp) pushExamHistory(kp, st.result);
+  if (st.paper) {
+    paperSaveResult(st.paper, st.result);
+    if (typeof paperClearDraftAfterSubmit === 'function') paperClearDraftAfterSubmit(st.paper.id);
+  } else if (kp) pushExamHistory(kp, st.result);
   saveData(data);
   updateTopBar();
   showExamResultCard();
@@ -1246,9 +1259,7 @@ function renderExamResult() {
         : `<span class="exam-score pending">待给分 · 满分 ${fmtScore(r.sc.full)}</span>`);
     const selfBtns = r.sc.auto ? '' : `
       <div class="btn-row" style="margin-top:8px;align-items:center;">
-        <span style="font-size:.82rem;color:var(--text-muted);">对照参考答案给分（踩中得分点就给，答错不倒扣）：</span>
-        ${EXAM_SELF_LEVELS.map(l => `<button class="btn btn-sm${r.selfLevel === l.key ? ' btn-primary' : ' btn-ghost'}" onclick="examSelfAssess('${q.id}','${l.key}')">${l.label}</button>`).join('')}
-        <span style="font-size:.82rem;color:var(--text-muted);">或自己填</span>
+        <span style="font-size:.82rem;color:var(--text-muted);">对照参考答案给自己填分（0 ~ ${fmtScore(r.sc.full)} 分，踩中得分点就给分，答错不倒扣）：</span>
         <input type="number" id="examSelf-${q.id}" class="exam-self-input" min="0" max="${fmtScore(r.sc.full)}" step="0.5" value="${r.selfTier ? fmtScore(r.sc.earned) : ''}" placeholder="0~${fmtScore(r.sc.full)}" onchange="examSelfCustom('${q.id}')">
         <span style="font-size:.82rem;color:var(--text-muted);">/ ${fmtScore(r.sc.full)} 分</span>
       </div>`;
@@ -1282,14 +1293,14 @@ function renderExamResult() {
   box.innerHTML = `
     <h3 style="margin-bottom:6px;">📝 交卷完成</h3>
     <p style="color:var(--text-secondary);font-size:.9rem;margin-bottom:10px;">
-      ${isPaper ? '🎲 随机卷' : escapeHtml((kp && kp.content) || '练习组')} · 共 ${res.rows.length} 题 · 用时 ${examFmtTime(res.seconds)}
+      ${isPaper ? '🎲 ' + escapeHtml(st.paper.title || (st.paper.cfg && st.paper.cfg.title) || '随机卷') : escapeHtml((kp && kp.content) || '练习组')} · 共 ${res.rows.length} 题 · 用时 ${examFmtTime(res.seconds)}
     </p>
     <div class="exam-summary">
       <div class="exam-sum-item"><div class="num">${fmtScore(score)}</div><div class="lbl">得分 / ${fmtScore(res.totalFull)}</div></div>
       <div class="exam-sum-item"><div class="num">${autoRows.length ? Math.round(autoRight / autoRows.length * 100) + '%' : '-'}</div><div class="lbl">客观题全对率</div></div>
       <div class="exam-sum-item"><div class="num">${pending}</div><div class="lbl">待给分</div></div>
     </div>
-    ${pending ? `<p style="font-size:.85rem;color:var(--warning);margin-bottom:10px;">还有 ${pending} 道主观题没给分：往下翻，对照参考答案点「全对 / 对大半 / 只踩中一点 / 没写」，或直接自己填分。踩中得分点就给分，答错不倒扣；给完会记进熟练度。</p>` : ''}
+    ${pending ? `<p style="font-size:.85rem;color:var(--warning);margin-bottom:10px;">还有 ${pending} 道主观题没填分：往下翻，对照参考答案直接在输入框里填写得分（0 ~ 满分）。踩中得分点就给分，答错不倒扣；填完会记进熟练度。</p>` : ''}
     <div class="btn-row" style="margin-bottom:14px;">
       ${isPaper
         ? `<button class="btn btn-primary" onclick="paperAgain()">🎲 再抽一份</button>

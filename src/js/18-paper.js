@@ -29,6 +29,27 @@ function paperQuotaTotal(cfg) {
   return PAPER_KINDS.reduce((s, k) => s + Math.max(0, Number(q[k.key]) || 0), 0);
 }
 
+const PAPER_DEFAULT_QUOTA = { single: 12, multi: 3, fill: 3, short: 2 };
+const PAPER_DEFAULT_SCORE = { single: 1, multi: 2, fill: 2, short: 5 };
+
+function paperKindCounts(pool) {
+  const counts = {};
+  PAPER_KINDS.forEach(k => { counts[k.key] = 0; });
+  (pool || []).forEach(x => {
+    const kind = paperKindOf(x.q);
+    if (counts[kind] !== undefined) counts[kind]++;
+  });
+  return counts;
+}
+
+// 某题型在池子里的默认每题分值：题面自带分值统一时沿用，否则按题型常规分
+function paperKindScoreDefault(pool, kind) {
+  const arr = (pool || []).filter(x => paperKindOf(x.q) === kind);
+  const ss = arr.map(x => parseFloat(x.q && x.q.score)).filter(v => isFinite(v) && v > 0);
+  if (arr.length && ss.length === arr.length && ss.every(v => v === ss[0])) return ss[0];
+  return PAPER_DEFAULT_SCORE[kind] || 1;
+}
+
 // 抽中概率的权重。默认：没做过最高，做错次之，做对过最低
 function paperWeight(q, mode) {
   if (mode === 'flat') return 1;
@@ -82,7 +103,7 @@ function paperPick(pool, cfg, rnd) {
   const quotaTotal = paperQuotaTotal(c);
 
   if (quotaTotal > 0) {
-    // 按题型配额：某类不够就把名额留给别的类其实做不到，缺了就少几题，面板会提示
+    // 按题型配额：某类不够就少几题，面板会提示
     PAPER_KINDS.forEach(k => {
       let n = Math.max(0, Number((c.quotas || {})[k.key]) || 0);
       while (n-- > 0) {
@@ -110,12 +131,17 @@ function paperPick(pool, cfg, rnd) {
     }
   }
 
-  return c.shuffle === false ? out : paperShuffleArr(out, rand);
+  if (c.shuffle === true) return paperShuffleArr(out, rand);
+  // 默认固定题型顺序：单选 → 多选/题组 → 填空 → 简答；同类内保持抽题随机顺序
+  const kindOrder = {};
+  PAPER_KINDS.forEach((k, i) => { kindOrder[k.key] = i; });
+  return out.slice().sort((a, b) => (kindOrder[paperKindOf(a.q)] - kindOrder[paperKindOf(b.q)]));
 }
 
 // 选项乱序：给一份「选项重排 + 答案改成文本」的副本用于渲染和判分，原题不动，记账仍写原题。
 // 题组类按下标判分，不能乱；答案不是文本形式（只给字母）又对不上选项的，也不乱
-function paperShuffleView(q, rnd) {
+// fixedOrder 可传回上次保存的选项下标顺序，用于恢复草稿时保持顺序一致
+function paperShuffleView(q, rnd, fixedOrder) {
   const rand = rnd || Math.random;
   if (!q || q.type !== 'choice' || q.judge) return null;
   if (isSharedGroup(q) || isClozeGroup(q)) return null;
@@ -143,10 +169,20 @@ function paperShuffleView(q, rnd) {
     answerText = t;
   }
 
+  const idxs = opts.map((_, i) => i);
+  let order = null;
+  if (Array.isArray(fixedOrder) && fixedOrder.length === opts.length) {
+    const used = Object.create(null);
+    const ok = fixedOrder.every(i => Number.isInteger(i) && i >= 0 && i < opts.length && !used[i] && (used[i] = 1));
+    if (ok) order = fixedOrder.slice();
+  }
+  if (!order) order = paperShuffleArr(idxs, rand);
+
   const copy = Object.assign({}, q);
-  copy.options = paperShuffleArr(opts, rand);
+  copy.options = order.map(i => opts[i]);
   copy.answer = answerText;
   if (multi) copy.multi = true;
+  copy._optOrder = order;
   return copy;
 }
 
@@ -223,11 +259,16 @@ function closePaperPanel() {
   if (el) el.remove();
 }
 
+function paperDefaultTitle() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `随机组卷 · ${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function paperSelClick(kpId, on) {
   if (!paperPanelSel) paperPanelSel = new Set();
   if (on) paperPanelSel.add(kpId); else paperPanelSel.delete(kpId);
-  const el = document.getElementById('paperSelCount');
-  if (el) el.textContent = paperPanelSel.size + ' / ' + paperScopes().length;
+  paperPanelSyncKinds(false);
 }
 
 function paperPanelAll(onlyDrill) {
@@ -236,8 +277,7 @@ function paperPanelAll(onlyDrill) {
   document.querySelectorAll('#paperScopeList input[type=checkbox]').forEach(b => {
     b.checked = paperPanelSel.has(b.getAttribute('data-kp'));
   });
-  const el = document.getElementById('paperSelCount');
-  if (el) el.textContent = paperPanelSel.size + ' / ' + paperScopes().length;
+  paperPanelSyncKinds(false);
 }
 
 function paperPanelQuotaMode() {
@@ -246,12 +286,114 @@ function paperPanelQuotaMode() {
   const c = document.getElementById('paperCountBox');
   if (q) q.style.display = on ? '' : 'none';
   if (c) c.style.display = on ? 'none' : '';
+  paperQuotaPreview();
+}
+
+function paperQuotaKindToggle(key) {
+  const onEl = document.getElementById('paperOn_' + key);
+  const qEl = document.getElementById('paperQ_' + key);
+  const sEl = document.getElementById('paperS_' + key);
+  if (!onEl || !qEl || !sEl) return;
+  const on = !!onEl.checked;
+  qEl.disabled = !on;
+  sEl.disabled = !on;
+  if (on && !(Math.max(0, parseInt(qEl.value, 10) || 0) > 0)) {
+    const avail = Number(onEl.getAttribute('data-avail') || 0);
+    qEl.value = Math.max(1, Math.min(avail || 1, PAPER_DEFAULT_QUOTA[key] || 1));
+  }
+  paperQuotaRowPreview(key);
+  paperQuotaPreview();
+}
+
+function paperQuotaRowPreview(key) {
+  const onEl = document.getElementById('paperOn_' + key);
+  const qEl = document.getElementById('paperQ_' + key);
+  const sEl = document.getElementById('paperS_' + key);
+  const sub = document.getElementById('paperSub_' + key);
+  if (!onEl || !qEl || !sEl || !sub) return;
+  const on = !!onEl.checked;
+  const q = on ? Math.max(0, parseInt(qEl.value, 10) || 0) : 0;
+  const s = parseFloat(sEl.value) || 0;
+  if (!on) sub.textContent = '不参与';
+  else if (q > 0 && s > 0) sub.textContent = `${q} 题 × ${fmtScore(s)} 分 = ${fmtScore(q * s)} 分`;
+  else sub.textContent = '—';
+}
+
+function paperQuotaPreview() {
+  let totalQ = 0;
+  let totalS = 0;
+  PAPER_KINDS.forEach(k => {
+    const onEl = document.getElementById('paperOn_' + k.key);
+    if (!onEl) return;
+    const on = !!onEl.checked && !onEl.disabled;
+    const qEl = document.getElementById('paperQ_' + k.key);
+    const sEl = document.getElementById('paperS_' + k.key);
+    const q = on ? Math.max(0, parseInt((qEl || {}).value, 10) || 0) : 0;
+    const s = on ? Math.max(0, parseFloat((sEl || {}).value) || 0) : 0;
+    totalQ += q;
+    totalS += q * s;
+    paperQuotaRowPreview(k.key);
+  });
+  const total = document.getElementById('paperQuotaTotal');
+  if (total) total.textContent = `共 ${totalQ} 题 · 满分 ${fmtScore(totalS)} 分`;
+}
+
+// 同步「所选范围里各题型可用题数」和配额输入框；resetDefaults=true 时按默认重置所有可用题型
+function paperPanelSyncKinds(resetDefaults) {
+  const scopes = paperScopes();
+  const selSet = paperPanelSel || new Set(scopes.map(s => s.kp.id));
+  const pool = paperPool(Array.from(selSet));
+  const counts = paperKindCounts(pool);
+  const selCount = document.getElementById('paperSelCount');
+  if (selCount) selCount.textContent = selSet.size + ' / ' + scopes.length;
+  const poolTotal = document.getElementById('paperPoolTotal');
+  if (poolTotal) poolTotal.textContent = pool.length;
+
+  PAPER_KINDS.forEach(k => {
+    const key = k.key;
+    const onEl = document.getElementById('paperOn_' + key);
+    const qEl = document.getElementById('paperQ_' + key);
+    const sEl = document.getElementById('paperS_' + key);
+    const avEl = document.getElementById('paperAvail_' + key);
+    if (!onEl || !qEl || !sEl) return;
+    const prevAvail = Number(onEl.getAttribute('data-avail') || 0);
+    const avail = counts[key] || 0;
+    if (avEl) avEl.textContent = avail > 0 ? `可用 ${avail} 题` : '无题';
+    if (avail <= 0) {
+      onEl.checked = false;
+      onEl.disabled = true;
+      qEl.value = 0;
+      qEl.disabled = true;
+      sEl.disabled = true;
+    } else {
+      onEl.disabled = false;
+      sEl.disabled = false;
+      const newlyAvail = prevAvail <= 0;
+      if (resetDefaults || newlyAvail) {
+        onEl.checked = true;
+        qEl.value = Math.min(avail, PAPER_DEFAULT_QUOTA[key] || 1);
+        sEl.value = paperKindScoreDefault(pool, key);
+      } else {
+        let qv = Math.max(0, parseInt(qEl.value, 10) || 0);
+        if (qv > avail) qv = avail;
+        if (onEl.checked && qv < 1) qv = 1;
+        qEl.value = qv;
+        if (!(parseFloat(sEl.value) > 0)) sEl.value = paperKindScoreDefault(pool, key);
+      }
+      qEl.disabled = !onEl.checked;
+      sEl.disabled = !onEl.checked;
+    }
+    onEl.setAttribute('data-avail', String(avail));
+    paperQuotaRowPreview(key);
+  });
+  paperQuotaPreview();
 }
 
 function renderPaperPanel() {
   closePaperPanel();
   const scopes = paperScopes();
   const sel = paperPanelSel || new Set(scopes.map(s => s.kp.id));
+  paperPanelSel = sel;
   const totalPool = paperPool(Array.from(sel)).length;
 
   const rows = scopes.map(s => {
@@ -265,10 +407,19 @@ function renderPaperPanel() {
   }).join('');
 
   const quotaInputs = PAPER_KINDS.map(k => `
-    <label class="paper-quota-item">
-      <span>${k.label}</span>
-      <input type="number" id="paperQ_${k.key}" min="0" max="99" value="${k.key === 'single' ? 12 : k.key === 'multi' ? 3 : k.key === 'fill' ? 3 : 2}">
-    </label>`).join('');
+    <div class="paper-quota-row" data-kind="${k.key}">
+      <label class="paper-quota-item paper-quota-check">
+        <input type="checkbox" id="paperOn_${k.key}" onchange="paperQuotaKindToggle('${k.key}')"> ${k.label}
+      </label>
+      <span class="paper-quota-avail" id="paperAvail_${k.key}"></span>
+      <label class="paper-quota-item">题量
+        <input type="number" id="paperQ_${k.key}" min="0" max="99" value="0" oninput="paperQuotaPreview()">
+      </label>
+      <label class="paper-quota-item">每题
+        <input type="number" id="paperS_${k.key}" min="0.5" max="100" step="0.5" value="1" oninput="paperQuotaPreview()"> 分
+      </label>
+      <span class="paper-quota-sub" id="paperSub_${k.key}"></span>
+    </div>`).join('');
 
   const html = `
   <div class="qv-overlay" id="paperOverlay" onclick="if(event.target===this) closePaperPanel()">
@@ -277,8 +428,15 @@ function renderPaperPanel() {
       <p class="paper-note">从题库里抽题拼一份卷子，本地计算，不花 API 费用。交卷后只记对错与次数，不改晋级进度。</p>
 
       <div class="paper-sec">
+        <div class="paper-sec-head"><span>卷面名称</span></div>
+        <div class="paper-inline">
+          <input type="text" id="paperTitle" maxlength="60" value="${escapeHtml(paperDefaultTitle())}" style="flex:1;min-width:220px;" placeholder="给这份卷子起个名字">
+        </div>
+      </div>
+
+      <div class="paper-sec">
         <div class="paper-sec-head">
-          <span>抽题范围 · <span id="paperSelCount">${sel.size} / ${scopes.length}</span> · 共 ${totalPool} 题</span>
+          <span>抽题范围 · <span id="paperSelCount">${sel.size} / ${scopes.length}</span> · 共 <span id="paperPoolTotal">${totalPool}</span> 题</span>
           <span class="paper-sec-btns">
             <button class="btn btn-sm btn-ghost" onclick="paperPanelAll(false)">全选</button>
             <button class="btn btn-sm btn-ghost" onclick="paperPanelAll(true)">只选练习组</button>
@@ -289,13 +447,17 @@ function renderPaperPanel() {
 
       <div class="paper-sec">
         <div class="paper-sec-head">
-          <span>题量</span>
-          <label class="paper-inline"><input type="checkbox" id="paperQuotaMode" onchange="paperPanelQuotaMode()"> 按题型配额</label>
+          <span>题型配额与分值</span>
+          <label class="paper-inline"><input type="checkbox" id="paperQuotaMode" checked onchange="paperPanelQuotaMode()"> 按题型配额（默认）</label>
         </div>
-        <div id="paperCountBox" class="paper-inline">
-          <input type="number" id="paperCount" min="1" max="200" value="${Math.min(20, totalPool || 20)}"> 题
+        <div id="paperCountBox" class="paper-inline" style="display:none;">
+          <input type="number" id="paperCount" min="1" max="200" value="${Math.min(20, totalPool || 20)}"> 题（不区分题型）
         </div>
-        <div id="paperQuotaBox" class="paper-quota-box" style="display:none;">${quotaInputs}</div>
+        <div id="paperQuotaBox" class="paper-quota-box">
+          <div class="paper-quota-head-note">勾选参与组卷的题型，并设置各题型题量与每题分值；默认包含所选范围内所有可用题型。</div>
+          ${quotaInputs}
+          <div class="paper-quota-total" id="paperQuotaTotal"></div>
+        </div>
       </div>
 
       <div class="paper-sec">
@@ -308,7 +470,7 @@ function renderPaperPanel() {
           </select>
         </div>
         <div class="paper-inline"><label><input type="checkbox" id="paperCover" checked> 每个知识点至少抽 1 题（配额模式不生效）</label></div>
-        <div class="paper-inline"><label><input type="checkbox" id="paperShuffle" checked> 打乱题目顺序</label></div>
+        <div class="paper-inline"><label><input type="checkbox" id="paperShuffle"> 打乱题目顺序（默认按题型固定顺序：单选→多选/题组→填空→简答）</label></div>
         <div class="paper-inline"><label><input type="checkbox" id="paperShuffleOpt" checked> 打乱选项顺序（单选题防背位置）</label></div>
       </div>
 
@@ -327,37 +489,56 @@ function renderPaperPanel() {
   </div>`;
 
   document.body.insertAdjacentHTML('beforeend', html);
+  paperPanelSyncKinds(true);
+  paperPanelQuotaMode();
   paperPanelSeen = new Set(scopes.map(s => s.kp.id));
 }
 
 function paperGenerate() {
   const sel = paperPanelSel ? Array.from(paperPanelSel) : null;
   if (sel && !sel.length) { toast('先勾选至少一个知识点', 'error'); return; }
+  const pool = paperPool(sel);
+  if (!pool.length) { toast('选中的范围里没有可判分的题', 'error'); return; }
+
+  const titleEl = document.getElementById('paperTitle');
   const cfg = {
     scope: sel,
-    count: Math.max(1, Number((document.getElementById('paperCount') || {}).value) || 20),
+    title: (titleEl && String(titleEl.value || '').trim()) || paperDefaultTitle(),
+    count: 20,
     quotas: null,
+    scores: null,
     weight: (document.getElementById('paperWeight') || {}).value || 'mixed',
     cover: !!(document.getElementById('paperCover') || {}).checked,
     shuffle: !!(document.getElementById('paperShuffle') || {}).checked,
     shuffleOptions: !!(document.getElementById('paperShuffleOpt') || {}).checked,
     limitMin: Math.max(0, Number((document.getElementById('paperLimit') || {}).value) || 0)
   };
+
   if ((document.getElementById('paperQuotaMode') || {}).checked) {
     cfg.quotas = {};
+    cfg.scores = {};
+    let bad = false;
     PAPER_KINDS.forEach(k => {
-      cfg.quotas[k.key] = Math.max(0, Number((document.getElementById('paperQ_' + k.key) || {}).value) || 0);
+      const onEl = document.getElementById('paperOn_' + k.key);
+      if (!onEl || onEl.disabled || !onEl.checked) { cfg.quotas[k.key] = 0; return; }
+      const n = Math.max(0, Math.floor(Number((document.getElementById('paperQ_' + k.key) || {}).value) || 0));
+      if (n < 1) { bad = true; return; }
+      cfg.quotas[k.key] = n;
+      let s = parseFloat((document.getElementById('paperS_' + k.key) || {}).value);
+      if (!isFinite(s) || s <= 0) s = paperKindScoreDefault(pool, k.key);
+      cfg.scores[k.key] = s;
     });
+    if (bad) { toast('已勾选的题型，题量至少为 1', 'error'); return; }
     cfg.count = paperQuotaTotal(cfg);
+    if (!cfg.count) { toast('至少勾选一种题型，并设置题量', 'error'); return; }
+  } else {
+    cfg.count = Math.max(1, Number((document.getElementById('paperCount') || {}).value) || 20);
   }
-  if (!cfg.count) { toast('题量不能为 0', 'error'); return; }
 
-  const pool = paperPool(sel);
-  if (!pool.length) { toast('选中的范围里没有可判分的题', 'error'); return; }
   const items = paperPick(pool, cfg);
   if (!items.length) { toast('没抽到题，检查一下范围与题量', 'error'); return; }
-
   if (items.length < cfg.count) toast(`题库只够 ${items.length} 题（要 ${cfg.count} 题）`, 'warn');
+  if (!paperConfirmReplaceDraft()) return;
   closePaperPanel();
   startPaper(items, cfg);
 }
@@ -371,15 +552,29 @@ function startPaper(items, cfg) {
   if (examState && examState.timer) clearInterval(examState.timer);
 
   const c = cfg || {};
-  const list = items.map(x => ({
-    type: x.type,
-    q: x.q,
-    kpId: x.kpId,
-    view: c.shuffleOptions ? paperShuffleView(x.q) : null
-  }));
+  const list = items.map(x => {
+    const kind = paperKindOf(x.q);
+    let view = c.shuffleOptions ? paperShuffleView(x.q) : null;
+    let scoreOverride = 0;
+    if (c.scores && c.scores[kind] !== undefined && c.scores[kind] !== null) {
+      const sv = parseFloat(c.scores[kind]);
+      if (isFinite(sv) && sv > 0) scoreOverride = sv;
+    }
+    if (scoreOverride > 0) view = Object.assign({}, view || x.q, { score: scoreOverride });
+    return {
+      type: x.type,
+      q: x.q,
+      kpId: x.kpId,
+      view,
+      kind,
+      optOrder: view && view._optOrder ? view._optOrder.slice() : null,
+      scoreOverride
+    };
+  });
   const paper = {
     id: uid(),
     at: Date.now(),
+    title: c.title || paperDefaultTitle(),
     cfg: JSON.parse(JSON.stringify(c)),
     items: items.map(x => ({ qid: x.q.id, kpId: x.kpId, type: x.type }))
   };
@@ -402,6 +597,134 @@ function startPaper(items, cfg) {
   showExamCard();
   examState.timer = setInterval(examTick, 1000);
   renderExamQuestion();
+  paperSaveDraft();
+}
+
+// ── 随机卷草稿：中途退出不交卷时保存在本地，回到列表可继续 ──
+
+function paperHasDraft() {
+  const p = proj();
+  return !!(p && p.paperDraft && Array.isArray(p.paperDraft.items) && p.paperDraft.items.length);
+}
+
+function paperConfirmReplaceDraft() {
+  if (!paperHasDraft()) return true;
+  return confirm('当前有一份未交卷的随机卷草稿，开始新卷会覆盖这份草稿。是否继续？');
+}
+
+let paperDraftTimer = null;
+
+function paperSaveDraft() {
+  if (paperDraftTimer) { clearTimeout(paperDraftTimer); paperDraftTimer = null; }
+  const st = examState;
+  if (!st || !st.paper || st.submitted || !st.list || !st.list.length) return;
+  const p = proj();
+  p.paperDraft = {
+    id: st.paper.id || uid(),
+    title: st.paper.title || (st.paper.cfg && st.paper.cfg.title) || paperDefaultTitle(),
+    at: st.paper.at || Date.now(),
+    startedAt: st.startedAt || Date.now(),
+    idx: Math.max(0, st.idx || 0),
+    answers: JSON.parse(JSON.stringify(st.answers || {})),
+    limitMs: st.limitMs || 0,
+    cfg: JSON.parse(JSON.stringify(st.paper.cfg || {})),
+    items: st.list.map(x => ({
+      qid: x.q.id,
+      kpId: x.kpId,
+      type: x.type,
+      optOrder: x.view && x.view._optOrder ? x.view._optOrder.slice() : null,
+      scoreOverride: x.scoreOverride || 0
+    }))
+  };
+  saveData(data);
+}
+
+function paperScheduleDraftSave() {
+  if (typeof examState === 'undefined' || !examState || !examState.paper || examState.submitted) return;
+  if (paperDraftTimer) clearTimeout(paperDraftTimer);
+  paperDraftTimer = setTimeout(() => {
+    paperDraftTimer = null;
+    paperSaveDraft();
+  }, 350);
+}
+
+function paperClearDraftAfterSubmit(paperId) {
+  if (paperDraftTimer) { clearTimeout(paperDraftTimer); paperDraftTimer = null; }
+  const p = proj();
+  if (p && p.paperDraft && (!paperId || p.paperDraft.id === paperId)) p.paperDraft = null;
+}
+
+function paperResumeDraft() {
+  const p = proj();
+  const d = p && p.paperDraft;
+  if (!d || !Array.isArray(d.items) || !d.items.length) { renderPaperHist(); return; }
+  const cfg = d.cfg || {};
+  const list = [];
+  let missing = 0;
+  d.items.forEach(di => {
+    const hit = paperFindQuestion(di.qid);
+    if (!hit) { missing++; return; }
+    let view = null;
+    if (cfg.shuffleOptions && Array.isArray(di.optOrder)) view = paperShuffleView(hit.q, null, di.optOrder);
+    const scoreOverride = Number(di.scoreOverride) || 0;
+    if (scoreOverride > 0) view = Object.assign({}, view || hit.q, { score: scoreOverride });
+    list.push({
+      type: hit.type,
+      q: hit.q,
+      kpId: di.kpId || hit.kpId || '',
+      view,
+      kind: paperKindOf(hit.q),
+      optOrder: view && view._optOrder ? view._optOrder.slice() : null,
+      scoreOverride
+    });
+  });
+  if (!list.length) {
+    p.paperDraft = null;
+    saveData(data);
+    renderPaperHist();
+    toast('草稿里的题目已不在题库中，无法继续', 'error');
+    return;
+  }
+  if (missing) toast(`有 ${missing} 道题已不在题库中，已跳过`, 'warn');
+  if (drillState && drillHasProgress(drillState)) drillSaveProgress();
+  drillState = null;
+  if (examState && examState.timer) clearInterval(examState.timer);
+  const idx = Math.min(Math.max(0, Number(d.idx) || 0), list.length - 1);
+  examState = {
+    kpId: null,
+    list,
+    idx,
+    answers: d.answers && typeof d.answers === 'object' ? d.answers : {},
+    startedAt: d.startedAt || Date.now(),
+    submitted: false,
+    result: null,
+    timer: null,
+    limitMs: d.limitMs || 0,
+    paper: {
+      id: d.id || uid(),
+      at: d.at || Date.now(),
+      title: d.title || cfg.title || paperDefaultTitle(),
+      cfg,
+      items: list.map(x => ({ qid: x.q.id, kpId: x.kpId, type: x.type }))
+    }
+  };
+  document.getElementById('drillCard').style.display = 'none';
+  document.getElementById('drillDone').style.display = 'none';
+  document.getElementById('drillListCard').style.display = 'none';
+  showExamCard();
+  examState.timer = setInterval(examTick, 1000);
+  renderExamQuestion();
+  paperSaveDraft();
+}
+
+function paperDiscardDraft() {
+  const p = proj();
+  if (!p || !p.paperDraft) return;
+  if (!confirm('确定放弃这份未交卷的随机卷草稿吗？')) return;
+  p.paperDraft = null;
+  saveData(data);
+  renderPaperHist();
+  toast('已放弃随机卷草稿', 'info');
 }
 
 // 交卷后把这份卷子的成绩写进存档（主观题自评后也再调一次）
@@ -414,6 +737,7 @@ function paperSaveResult(paper, res) {
   });
   const rec = {
     id: paper.id,
+    title: paper.title || (paper.cfg && paper.cfg.title) || '随机组卷',
     at: res.at,
     seconds: res.seconds,
     cfg: paper.cfg || {},
@@ -436,6 +760,7 @@ function paperAgain() {
   if (!pool.length) { toast('题库里已经找不到可抽的题了', 'error'); return; }
   const items = paperPick(pool, cfg);
   if (!items.length) { toast('没抽到题，检查一下范围与题量', 'error'); return; }
+  if (!paperConfirmReplaceDraft()) return;
   startPaper(items, cfg);
 }
 
@@ -454,17 +779,39 @@ function renderPaperHist() {
   const box = document.getElementById('paperHistList');
   if (!card || !box) return;
   const list = paperList().slice().sort((a, b) => b.at - a.at);
-  if (!list.length) { card.style.display = 'none'; return; }
+  const draft = proj().paperDraft;
+  let draftHtml = '';
+  if (draft && Array.isArray(draft.items) && draft.items.length) {
+    const dd = new Date(draft.at || draft.startedAt || Date.now());
+    const dwhen = (dd.getMonth() + 1) + '月' + dd.getDate() + '日 ' + String(dd.getHours()).padStart(2, '0') + ':' + String(dd.getMinutes()).padStart(2, '0');
+    let done = 0;
+    draft.items.forEach(it => {
+      const hit = paperFindQuestion(it.qid);
+      if (!hit) return;
+      if (typeof examAnswerEmpty === 'function' && !examAnswerEmpty((draft.answers || {})[hit.q.id], hit.q)) done++;
+    });
+    draftHtml = `<div class="paper-hist-row paper-draft-row">
+      <div class="paper-hist-main">
+        <strong>${escapeHtml(draft.title || (draft.cfg && draft.cfg.title) || '随机组卷')}</strong>
+        <span class="paper-hist-meta">未交卷草稿 · ${dwhen} · 已答 ${done} / ${draft.items.length} 题</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm btn-primary" onclick="paperResumeDraft()" title="继续作答这份随机卷">▶ 继续作答</button>
+        <button class="btn btn-sm btn-ghost" onclick="paperDiscardDraft()" title="放弃这份草稿">🗑</button>
+      </div>
+    </div>`;
+  }
+  if (!list.length && !draftHtml) { card.style.display = 'none'; return; }
   card.style.display = '';
-  box.innerHTML = list.map(r => {
+  box.innerHTML = draftHtml + list.map(r => {
     const d = new Date(r.at);
     const when = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     const n = (r.items || []).length;
     const bad = (r.items || []).filter(it => it.tier === 'wrong' || it.tier === 'partial').length;
     return `<div class="paper-hist-row">
       <div class="paper-hist-main">
-        <strong>${when}</strong>
-        <span class="paper-hist-meta">${n} 题 · ${fmtScore(r.score)} / ${fmtScore(r.full)} 分 · 用时 ${examFmtTime(r.seconds || 0)}${bad ? ' · 错 ' + bad : ''}</span>
+        <strong>${escapeHtml(r.title || (r.cfg && r.cfg.title) || '随机组卷')}</strong>
+        <span class="paper-hist-meta">${when} · ${n} 题 · ${fmtScore(r.score)} / ${fmtScore(r.full)} 分 · 用时 ${examFmtTime(r.seconds || 0)}${bad ? ' · 错 ' + bad : ''}</span>
       </div>
       <div class="btn-row">
         <button class="btn btn-sm" onclick="paperRetry('${r.id}',false)" title="按这份卷子的题再考一遍">🔁 重做整卷</button>
@@ -491,6 +838,7 @@ function paperRetry(id, onlyWrong) {
     return;
   }
   if (missing) toast(`有 ${missing} 道题已不在题库里，已跳过`, 'warn');
+  if (!paperConfirmReplaceDraft()) return;
   startPaper(items, Object.assign({}, rec.cfg, { scope: null }));
 }
 
@@ -678,7 +1026,9 @@ function paperPrintWindow(answers) {
   if (!st || !st.list || !st.list.length) { toast('没有可打印的卷子', 'error'); return; }
   const kp0 = examKp();
   const items = st.list.map(x => ({ q: x.q, view: x.view || null, kpId: x.kpId || (kp0 && kp0.id) || '' }));
-  const title = (proj().name || '随机组卷') + (st.paper ? ' · 随机组卷' : ' · 模拟考试');
+  const title = st.paper
+    ? (st.paper.title || (st.paper.cfg && st.paper.cfg.title) || '随机组卷')
+    : ((proj().name || '随机组卷') + ' · 模拟考试');
   const html = paperPrintHtml(items, { title: title, kps: proj().kps || [], bank: imageBank, answers: !!answers });
   const w = window.open('', '_paper_print');
   if (!w) { toast('打印窗口被浏览器拦截了，请允许弹出窗口后重试', 'error'); return; }
@@ -686,4 +1036,16 @@ function paperPrintWindow(answers) {
   w.document.write(html + '<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},150);});<\/script>');
   w.document.close();
   toast(answers ? '已生成答案版打印页，可在打印窗口里存为 PDF' : '已生成空白试卷，可在打印窗口里存为 PDF', 'success');
+}
+
+// 页面关闭/刷新前兜底保存随机卷草稿（正常情况下点「退出（不交卷）」已经即时保存）
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', function () {
+    try {
+      if (typeof examState !== 'undefined' && examState && examState.paper && !examState.submitted) {
+        if (typeof examSaveInput === 'function' && document.getElementById('examBody')) examSaveInput();
+        paperSaveDraft();
+      }
+    } catch (e) {}
+  });
 }

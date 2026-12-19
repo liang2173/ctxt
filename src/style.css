@@ -207,10 +207,17 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 .paper-scope-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: .84rem; cursor: pointer; }
 .paper-scope-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paper-scope-meta { font-size: .74rem; color: var(--text-muted); white-space: nowrap; }
-.paper-quota-box { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.paper-quota-box { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.paper-quota-head-note { font-size: .78rem; color: var(--text-muted); line-height: 1.5; }
+.paper-quota-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .paper-quota-item { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text-secondary); }
-.paper-quota-item input { width: 62px; }
+.paper-quota-item input[type=number] { width: 62px; }
+.paper-quota-check { min-width: 132px; font-weight: 600; color: var(--text); }
+.paper-quota-avail { font-size: .76rem; color: var(--text-muted); min-width: 66px; }
+.paper-quota-sub { font-size: .76rem; color: var(--text-muted); margin-left: auto; }
+.paper-quota-total { font-size: .86rem; font-weight: 600; color: var(--text); text-align: right; }
 .paper-hist-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; }
+.paper-draft-row { border-style: dashed; border-color: var(--primary); }
 .paper-hist-main { display: flex; flex-direction: column; gap: 3px; font-size: .86rem; }
 .paper-hist-meta { font-size: .78rem; color: var(--text-muted); }
 
