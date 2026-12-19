@@ -690,7 +690,7 @@ function parseAIResult(aiResult) {
 // 5.5 生成后质检：修正常见错误，剔除不合格题目
 // ──────────────────────────────────────
 function normOptionText(s) {
-  return String(s == null ? '' : s).replace(/^[A-Da-d][\.、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
+  return String(s == null ? '' : s).replace(/^[A-Fa-f][\.．、\)）]\s*/, '').replace(/\s+/g, ' ').trim();
 }
 
 function dedupeBy(arr, keyFn) {

@@ -214,6 +214,8 @@ console.log('\n[2] 题目质检');
 test('选项去字母前缀', () => {
   assert.equal(normOptionText('A. 选项甲'), '选项甲');
   assert.equal(normOptionText('B、选项乙'), '选项乙');
+  assert.equal(normOptionText('E. 选项戊'), '选项戊');
+  assert.equal(normOptionText('F．选项己'), '选项己');
 });
 test('选项答案归一 + 剔不合格题 + 补关键词', () => {
   const kps = [{

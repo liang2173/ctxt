@@ -205,10 +205,10 @@ function renderStudy() {
     optList.style.display = '';
     const multi = isMultiQuestion(q);
     // Strip letter prefixes and shuffle to avoid position-based false memory
-    const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
+    const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.\、\)]\s*/, '').trim());
     // 主策略：内容匹配。AI 的 answer 字段可直接填选项文本（如"科林斯柱式"），
     // 程序通过文本比对定位正确选项，彻底消除字母协调出错的问题。
-    const answerContent = q.answer.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim();
+    const answerContent = q.answer.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim();
     let correctIdx = stripped.findIndex(content => content === answerContent);
     // 兜底：字母匹配（兼容旧数据，answer 仅为单个字母如 "C"）
     if (correctIdx === -1) {
@@ -792,32 +792,32 @@ function translateChoiceExplanation(explanation, letterMap) {
   if (!explanation || !letterMap) return explanation;
   let result = explanation;
   // 选项A / 选项B / 选项C / 选项D
-  result = result.replace(/选项([A-Da-d])/g, (_, letter) => {
+  result = result.replace(/选项([A-Fa-f])/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return '选项' + (letterMap[upper] || upper);
   });
   // A选项 / B选项 / C选项 / D选项
-  result = result.replace(/([A-Da-d])选项/g, (_, letter) => {
+  result = result.replace(/([A-Fa-f])选项/g, (_, letter) => {
     const upper = letter.toUpperCase();
     return (letterMap[upper] || upper) + '选项';
   });
   // 答案为A / 答案是A / 答案：A / 答案:A
-  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Da-d])/g, (_, prefix, letter) => {
+  result = result.replace(/(答案(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // 选A / 选择A
-  result = result.replace(/(选(?:择)?)\s*([A-Da-d])/g, (_, prefix, letter) => {
+  result = result.replace(/(选(?:择)?)\s*([A-Fa-f])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
   // A项 / 第A项
-  result = result.replace(/(第?)([A-Da-d])项/g, (_, prefix, letter) => {
+  result = result.replace(/(第?)([A-Fa-f])项/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper) + '项';
   });
   // 正确选项为A / 正确选项是A / 正确选项：A
-  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Da-d])/g, (_, prefix, letter) => {
+  result = result.replace(/(正确选项(?:为|是|[：:]))\s*([A-Fa-f])/g, (_, prefix, letter) => {
     const upper = letter.toUpperCase();
     return prefix + (letterMap[upper] || upper);
   });
@@ -1203,7 +1203,7 @@ function viewKPQuestions(kpId) {
           const letters = answerLettersOf(q, texts);
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(letters.join('、'))}（${escapeHtml(texts.join('；'))}）</span>`;
         } else {
-          const ans = (q.answer || '').replace(/^[A-Da-d][\.、\)]\s*/, '').trim();
+          const ans = (q.answer || '').replace(/^[A-Fa-f][\.、\)]\s*/, '').trim();
           answerHtml = `<span style="color:var(--success);">✓ ${escapeHtml(ans)}</span>`;
         }
       } else {
@@ -1465,8 +1465,8 @@ function showAnswerCorrectionPanel(q, kp) {
   if (isSharedGroup(q)) { showSharedCorrectionPanel(q, kp); return; }
 
   // 去掉选项的字母前缀，展示纯文本
-  const stripped = q.options.map(opt => opt.replace(/^[A-Da-d][\.\、\)]\s*/, '').trim());
-  const letters = ['A', 'B', 'C', 'D'];
+  const stripped = q.options.map(opt => opt.replace(/^[A-Fa-f][\.．\、\)）]\s*/, '').trim());
+  const letters = 'ABCDEF';
 
   // 替换反馈内容和操作区，展示纠正面板
   const fb = document.getElementById('feedback');
