@@ -2015,23 +2015,49 @@ test('打印空白卷：有题干、选项与作答线，没有答案页', () =>
   assert.ok(html.includes('共 3 题 · 满分 8 分'), '总分按题型默认分相加（1+2+5）');
 });
 
-test('打印答案版：另起一页附参考答案与解析', () => {
+test('打印答案版：答案内嵌在每道题下，不再文末集中', () => {
   const html = paperPrintHtml(printItems(), { title: '测试卷', kps: [], answers: true });
-  assert.ok(html.includes('参考答案与解析'));
-  assert.ok(html.includes('break-before: page'), '答案要另起一页');
-  assert.ok(html.includes('1．</b>A．甲'));
-  assert.ok(html.includes('标准答案'));
+  assert.ok(!html.includes('pq-answers'), '不再有文末集中答案页');
+  assert.ok(!html.includes('参考答案与解析'), '不再另起答案页标题');
+  assert.ok(html.includes('pq-inline-ans'), '每题下要有参考答案块');
+  assert.ok(html.includes('pq-mark'), '正确选项题内标记 ✓');
+  assert.ok(html.includes('pq-opt-correct'), '正确选项高亮');
+  // 第一题的答案要跟在第一题后面、第二题前面
+  const i1 = html.indexOf('题干一');
+  const i2 = html.indexOf('填空题干');
+  const i3 = html.indexOf('简答题干');
+  const a1 = html.indexOf('参考答案：');
+  assert.ok(i1 >= 0 && i2 > i1 && i3 > i2);
+  assert.ok(a1 > i1 && a1 < i2, '答案要内嵌在对应题目下方');
+  assert.ok(html.includes('<b>参考答案：</b>A．甲'), '单选答案落到题干下');
+  assert.ok(html.includes('<span class="pq-fill-ans">标准答案</span>'), '填空题把答案填进空里');
+  assert.ok(html.includes('<b>参考答案：</b><span class="pq-pre">标准答案</span>'), '填空题下仍附答案行');
   assert.ok(html.includes('要点一；要点二'));
+  assert.ok(!html.includes('<div class="pq-lines">'), '答案版不再留作答横线');
+});
+
+test('打印答案版：题组类共用选项与多选也内嵌答案', () => {
+  const multi = { id: 'm1', type: 'choice', multi: true, text: '多选题干', options: ['甲', '乙', '丙'], answer: 'AC' };
+  const shared = { id: 'g1', type: 'choice', text: '共用选项题', options: ['甲', '乙'], answer: 'A', subs: [{ text: '小题1', answer: 'A' }, { text: '小题2', answer: 'B' }] };
+  const html = paperPrintHtml([
+    { type: 'choice', q: multi, view: null, kpId: 'k' },
+    { type: 'choice', q: shared, view: null, kpId: 'k' }
+  ], { answers: true });
+  assert.ok(html.includes('pq-opt-correct'), '多选题正确选项要标记');
+  assert.ok(html.includes('pq-mark'), '正确选项带勾');
+  assert.ok(html.includes('<b>参考答案：</b>A．甲　C．丙'), '多选题答案完整');
+  assert.ok(html.includes('(1)A (2)B'), '共用选项题保留整组答案');
+  assert.equal(html.split('<div class="pq-inline-ans">').length - 1, 2, '两道题各自内嵌答案');
 });
 
 test('打印按乱序后的卷面走：选项顺序与答案字母和屏幕上一致', () => {
   const q = { id: 's1', type: 'choice', text: '乱序题', options: ['甲', '乙', '丙', '丁'], answer: '乙' };
   const view = { id: 's1', type: 'choice', text: '乱序题', options: ['丙', '甲', '丁', '乙'], answer: '乙' };
   const html = paperPrintHtml([{ type: 'choice', q, view, kpId: 'k' }], { answers: true });
-  const order = view.options.map(o => html.indexOf('</span>' + o + '</div>'));
+  const order = view.options.map(o => html.indexOf('</span>' + o + (o === '乙' ? '<span class="pq-mark">✓</span>' : '') + '</div>'));
   assert.ok(order.every(i => i > 0));
   assert.ok(order[0] < order[1] && order[1] < order[2] && order[2] < order[3], '选项要按卷面顺序排');
-  assert.ok(html.includes('1．</b>D．乙'), '答案字母要落在乱序后的位置上');
+  assert.ok(html.includes('<b>参考答案：</b>D．乙'), '答案字母要落在乱序后的位置上');
 });
 
 test('打印时题干里的 HTML 被转义', () => {

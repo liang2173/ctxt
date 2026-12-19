@@ -12150,8 +12150,27 @@ function paperPrintHtml(items, o) {
     return q.type === 'fill_blank' ? '填空题' : '简答题';
   };
 
-  const optsHtml = (opts, cls) => '<div class="' + (cls || 'pq-opts') + '">' + (opts || []).map((o2, i) =>
-    '<div class="pq-opt"><span class="pq-letter">' + letters[i] + '．</span>' + esc(normOptionText(o2)) + '</div>').join('') + '</div>';
+  const optsHtml = (opts, cls, marks) => '<div class="' + (cls || 'pq-opts') + '">' + (opts || []).map((o2, i) => {
+    const txt = normOptionText(o2);
+    const hit = Array.isArray(marks) && marks.indexOf(txt) >= 0;
+    return '<div class="pq-opt' + (hit ? ' pq-opt-correct' : '') + '"><span class="pq-letter">' + letters[i] + '．</span>' + esc(txt) + (hit ? '<span class="pq-mark">✓</span>' : '') + '</div>';
+  }).join('') + '</div>';
+
+  // 答案版里标记正确选项（题组类共用选项没法统一标，交给题下参考答案说明）
+  const optMarksOf = q => {
+    if (!withAns || !q || q.type !== 'choice' || isSharedGroup(q) || isClozeGroup(q)) return null;
+    const opts = (q.options || []).map(normOptionText);
+    let texts = [];
+    if (isMultiQuestion(q)) {
+      texts = multiAnswerTexts(q).map(normOptionText);
+    } else {
+      const raw = String(q.answer || '').trim();
+      let t = normOptionText(raw);
+      if (opts.indexOf(t) < 0 && /^[A-Z]$/.test(raw.toUpperCase())) t = opts[raw.toUpperCase().charCodeAt(0) - 65] || '';
+      if (t) texts = [t];
+    }
+    return texts.filter(Boolean);
+  };
 
   const qHtml = (it, no) => {
     const q = it.view || it.q;
@@ -12162,7 +12181,7 @@ function paperPrintHtml(items, o) {
       if (q.lead) body += '<div class="pq-text">' + esc(q.lead) + '</div>';
       body += imgHtml(q, it.kpId);
       body += '<div class="pq-parts">' + parts.map((p, i) =>
-        '<div class="pq-part"><div class="pq-part-q">' + esc(p.no || ('(' + (i + 1) + ')')) + ' ' + esc(p.text || '') + '</div>' + linesHtml(3) + '</div>').join('') + '</div>';
+        '<div class="pq-part"><div class="pq-part-q">' + esc(p.no || ('(' + (i + 1) + ')')) + ' ' + esc(p.text || '') + '</div>' + (withAns ? '' : linesHtml(3)) + '</div>').join('') + '</div>';
     } else {
       body += '<div class="pq-text">' + esc(q.text || '') + '</div>' + imgHtml(q, it.kpId);
       if (q.type === 'choice' && isSharedGroup(q)) {
@@ -12172,18 +12191,26 @@ function paperPrintHtml(items, o) {
         body += '<div class="pq-shared-note">每空从对应的一组里选一个：</div>';
         body += (q.subs || []).map((s, i) => '<div class="pq-sub"><div>' + esc((s.subNo || ('(' + (i + 1) + ')')) + ' 第 ' + (i + 1) + ' 空') + '</div>' + optsHtml(s.options, 'pq-opts pq-sub-opts') + '</div>').join('');
       } else if (q.type === 'choice') {
-        body += optsHtml(q.options);
+        body += optsHtml(q.options, null, optMarksOf(q));
       } else if (q.type === 'fill_blank') {
-        if ((q.blanks || []).length > 1) {
+        if (withAns) {
+          const arr = Array.isArray(q.answer) ? q.answer : [q.answer || '（原文没给答案）'];
+          if ((q.blanks || []).length > 1) {
+            body += '<div class="pq-blanks">' + q.blanks.map((b, i) => '空' + (i + 1) + '：<span class="pq-fill-ans">' + esc(arr[i] != null ? arr[i] : '') + '</span>').join('　　') + '</div>';
+          } else {
+            body += '<div class="pq-blanks">答：<span class="pq-fill-ans">' + esc(arr.join('；')) + '</span></div>';
+          }
+        } else if ((q.blanks || []).length > 1) {
           body += '<div class="pq-blanks">' + q.blanks.map((b, i) => '空' + (i + 1) + '：<span class="pq-ul"></span>').join('　　') + '</div>';
         } else {
           body += '<div class="pq-blanks">答：<span class="pq-ul pq-ul-wide"></span></div>';
         }
-      } else {
+      } else if (!withAns) {
         body += linesHtml(5);
       }
     }
-    return '<div class="pq' + (q.type === 'short_answer' ? ' pq-long' : '') + '"><div class="pq-no">' + no + '．<span class="pq-tag">（' + tag + '）</span></div>' + body + '</div>';
+    const ansBlock = withAns ? ansInlineHtml(it) : '';
+    return '<div class="pq' + (q.type === 'short_answer' ? ' pq-long' : '') + '"><div class="pq-no">' + no + '．<span class="pq-tag">（' + tag + '）</span></div>' + body + ansBlock + '</div>';
   };
 
   const choiceAnswer = q => {
@@ -12208,7 +12235,7 @@ function paperPrintHtml(items, o) {
     return '<span class="pq-pre">' + esc(q.answer || '（原文没给答案）') + '</span>';
   };
 
-  const ansHtml = (it, no) => {
+  const ansInlineHtml = it => {
     const q = it.view || it.q;
     let a = '';
     if (q.type === 'choice' && isClozeGroup(q)) a = esc(clozeAnswerString(q));
@@ -12218,7 +12245,7 @@ function paperPrintHtml(items, o) {
     else a = shortAnswer(q);
     const expl = q.explanation ? '<div class="pq-ans-sub"><b>解析：</b>' + esc(q.explanation) + '</div>' : '';
     const know = q.knowledge ? '<div class="pq-ans-sub"><b>知识点：</b>' + esc(q.knowledge) + '</div>' : '';
-    return '<div class="pq-ans-row"><div class="pq-ans-main"><b>' + no + '．</b>' + a + '</div>' + expl + know + '</div>';
+    return '<div class="pq-inline-ans"><div class="pq-ans-main"><b>参考答案：</b>' + a + '</div>' + expl + know + '</div>';
   };
 
   const total = list.reduce((s, x) => s + examFullScore(x.view || x.q), 0);
@@ -12244,6 +12271,8 @@ function paperPrintHtml(items, o) {
     .pq-imgs img { display: block; max-width: 100%; max-height: 72mm; margin: 5pt auto; }
     .pq-opts { margin: 2pt 0 0 12pt; }
     .pq-opt { display: inline-block; vertical-align: top; margin-right: 18pt; max-width: 100%; }
+    .pq-opt-correct { font-weight: 600; }
+    .pq-mark { margin-left: 2pt; font-weight: bold; }
     .pq-letter { margin-right: 1pt; }
     .pq-shared-note { margin: 2pt 0 0 12pt; font-weight: bold; }
     .pq-sub { margin: 2pt 0 0 12pt; }
@@ -12252,13 +12281,12 @@ function paperPrintHtml(items, o) {
     .pq-blanks { margin: 4pt 0 0 12pt; }
     .pq-ul { display: inline-block; border-bottom: 1px solid #000; width: 96pt; height: 1.1em; vertical-align: baseline; }
     .pq-ul-wide { width: 220pt; }
+    .pq-fill-ans { font-weight: 600; border-bottom: 1px solid #000; padding: 0 3pt; }
     .pq-part { margin: 2pt 0 0 12pt; }
     .pq-part-q { break-after: avoid; page-break-after: avoid; }
     .pq-lines { margin-top: 4pt; }
     .pq-lines .ln { border-bottom: .6pt solid #888; height: 24pt; }
-    .pq-answers { break-before: page; page-break-before: always; }
-    .pq-answers h2 { text-align: center; font-size: 14pt; margin: 0 0 12pt; letter-spacing: .08em; }
-    .pq-ans-row { margin: 0 0 9pt; break-inside: avoid; page-break-inside: avoid; }
+    .pq-inline-ans { margin: 4pt 0 0 12pt; padding: 3pt 6pt; border-left: 2.5pt solid #000; background: #f2f2f2; font-size: 9.5pt; line-height: 1.65; break-inside: avoid; page-break-inside: avoid; }
     .pq-ans-main { font-weight: bold; }
     .pq-ans-main .pq-pre, .pq-ans-main .pq-ans-part { font-weight: normal; }
     .pq-pre { white-space: pre-wrap; }
@@ -12272,15 +12300,12 @@ function paperPrintHtml(items, o) {
   `;
 
   const qs = list.map((it, i) => qHtml(it, i + 1)).join('');
-  const ans = withAns
-    ? '<section class="pq-answers"><h2>参考答案与解析</h2>' + list.map((it, i) => ansHtml(it, i + 1)).join('') + '</section>'
-    : '';
 
   return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + title + ' 打印版</title><style>' + css + '</style></head><body><div class="pq-page">' +
     '<header class="pq-head"><h1>' + title + '</h1>' +
     '<div class="pq-meta"><span>姓名：____________</span><span>学号：____________</span><span>班级：____________</span><span>得分：________</span></div>' +
     '<div class="pq-sub">共 ' + list.length + ' 题 · 满分 ' + total + ' 分 · ' + dateStr + '</div></header>' +
-    '<main>' + qs + '</main>' + ans + '</div></body></html>';
+    '<main>' + qs + '</main></div></body></html>';
 }
 
 // 用当前卷面打开打印窗口：题序、选项顺序与屏幕上这份卷子完全一致；可印空白卷或附答案版
