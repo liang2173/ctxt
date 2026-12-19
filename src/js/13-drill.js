@@ -506,8 +506,8 @@ function drillSubmit(isForgot) {
       userText = el ? (el.value || '').trim() : '';
     }
     answerText = q.answer;
-    drillRecord(q, false);   // 先按"未判分"记账，自评时再修正
     if (isForgot) {
+      drillRecord(q, false);
       drillShowFeedback(false, q, answerText);
       return;
     }
@@ -679,35 +679,18 @@ function drillSubmitCloze(isForgot) {
   fb.innerHTML += `<div style="font-size:.85rem;">答对 ${g.right}/${g.total} 空</div>`;
 }
 
-// 简答题自评：修正刚才按"未判分"记的那一次
+// 简答题自评：等用户确认对错后再一次性记账，答对不会被误插进重做队列
 function drillSelfAssess(ok) {
   const st = drillState;
   if (!st) return;
   const q = st.list[st.idx].q;
-  const dropFrom = id => {
-    let i = st.wrongIds.indexOf(id); if (i >= 0) st.wrongIds.splice(i, 1);
-    i = (st.partialIds || []).indexOf(id); if (i >= 0) st.partialIds.splice(i, 1);
-  };
-  if (ok) {
-    q.correct = (q.correct || 0) + 1;
-    q.lastWrong = false;
-    q.lastPartial = false;
-    proj().stats.correct = (proj().stats.correct || 0) + 1;
-    dropFrom(q.id);
-  } else {
-    q.lastWrong = true;
-    q.lastPartial = false;
-    if (!st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
-    dropFrom(q.id);
-    if (!st.wrongIds.includes(q.id)) st.wrongIds.push(q.id);
-  }
+  drillRecord(q, ok, ok ? 'full' : 'wrong');
   drillSaveProgress(false);
-  saveData(data);
-  updateTopBar();
   const last = st.idx >= st.list.length - 1;
   const fb = document.getElementById('drillFeedback');
   fb.className = 'feedback show ' + (ok ? 'correct' : 'wrong');
-  fb.innerHTML = (ok ? '✅ 记为答对' : '❌ 记为答错') + ` · 这道题已做 ${q.tries || 0} 次，正确率 ${Math.round((q.correct || 0) / Math.max(1, q.tries || 1) * 100)}%`;
+  fb.innerHTML = (ok ? '✅ 记为答对' : '❌ 记为答错') + ` · 这道题已做 ${q.tries || 0} 次，正确率 ${Math.round((q.correct || 0) / Math.max(1, q.tries || 1) * 100)}%`
+    + (ok ? '' : '<div class="tier-note">答错了：这道题会隔几道插回来重做一次。</div>');
   document.getElementById('drillActions').innerHTML = `
     <button class="btn btn-primary" onclick="drillNext()">${last ? '完成这一轮' : '下一题 →'}</button>`;
 }
